@@ -792,7 +792,8 @@
             }).then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 return response.text();
-            }).then(function () {
+            }).then(function (text) {
+                if (JSON.parse(text).error) throw new Error('run failed');
                 clearTimeout(timeoutId);
                 button.classList.remove('pulsing');
                 restoreLabel(button);

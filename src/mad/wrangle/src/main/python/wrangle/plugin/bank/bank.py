@@ -2112,11 +2112,13 @@ class Bank(plugin.Plugin):
         # 5.3 Derive Balances
         started_time = time.time()
         derived_counts = {"added": 0, "files": 0}
+        derived_readings_df = _bank_manual_readings()
+        derived_postings_df = _bank_held().unique("Transaction ID", keep="first", maintain_order=True).select(["Account ID", pl.coalesce("Date Posted", "Date").alias("__posted"), "Amount"])
         if accounts_usable and not (balances_held or years_held or files_unreadable or files_invalid):
             manual_accounts_df = _bank_accounts_current().filter(pl.col("Status") == ACCOUNT_STATUS_MANUAL).select(["Account ID", "Name", "From First"])
             month_end = month_start - timedelta(days=1)
             month_end_path = _bank_path("manual_balances", month_end.year)
-            month_end_df = _bank_manual_readings().filter(pl.col("Date") == month_end)
+            month_end_df = derived_readings_df.filter(pl.col("Date") == month_end)
             month_end_rows = [
                 {"Date": month_end, "Time": BALANCES_MANUAL_TIME, "Account": name, "Account ID": account_id}
                 for account_id, name, from_first in manual_accounts_df.iter_rows()
@@ -2134,13 +2136,11 @@ class Bank(plugin.Plugin):
                 derived_counts["added"] += len(month_end_rows)
             reading_at = pl.col("Date").dt.combine(pl.col("Time").str.zfill(8).str.to_time("%H:%M:%S", strict=False))
             anchors_df = (
-                _bank_manual_readings()
-                .filter(pl.col("Balance Manual").is_not_null())
+                derived_readings_df.filter(pl.col("Balance Manual").is_not_null())
                 .select(["Account ID", reading_at.alias("__at"), pl.col("Date").alias("__anchor_date"), pl.col("Balance Manual").alias("__anchor")])
                 .drop_nulls("__at")
                 .sort("__at")
             )
-            postings_df = _bank_held().unique("Transaction ID", keep="first", maintain_order=True).select(["Account ID", pl.coalesce("Date Posted", "Date").alias("__posted"), "Amount"])
             for path in _bank_paths("manual_balances"):
                 data_df = _bank_read(path, BALANCES_SCHEMA).select(list(BALANCES_SCHEMA))
                 anchored_df = (
@@ -2154,7 +2154,7 @@ class Bank(plugin.Plugin):
                 moved_df = (
                     anchored_df.drop_nulls("__anchor")
                     .select(["__index", "Account ID", "__anchor_date", "Date"])
-                    .join(postings_df, on="Account ID")
+                    .join(derived_postings_df, on="Account ID")
                     .filter((pl.col("__posted") > pl.col("__anchor_date")) & (pl.col("__posted") <= pl.col("Date")))
                     .group_by("__index")
                     .agg(pl.col("Amount").sum().alias("__moved"))

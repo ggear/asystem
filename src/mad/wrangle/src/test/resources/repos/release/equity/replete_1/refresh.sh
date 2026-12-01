@@ -9,7 +9,7 @@ if [ "$(date +%m)" != "$(date -v+1d +%m)" ]; then
   refresh_log_error "cannot replete ${REPO_TEST_NAME} release on the last day of the month"
   exit 1
 fi
-rm -rf "${REPO_TEST_DIR}"/*
+rm -rf "${REPO_TEST_DIR:?}"/*
 refresh_repopulate
 
 # Remove last month files

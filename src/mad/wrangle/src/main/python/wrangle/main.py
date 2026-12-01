@@ -192,7 +192,7 @@ def main(argv=None):
     print_log("Wrangle", "Starting ...")
     wrangle_env_lines = [f"  {name}={'***' if any(name.endswith(suffix) for suffix in _SECRET_ENV_SUFFIXES) else value}" for name, value in sorted(os.environ.items()) if name.startswith("WRANGLE_")]
     if wrangle_env_lines:
-        print_log("Wrangle", ["Environment:"] + wrangle_env_lines)
+        print_log("Wrangle", ["Environment"] + wrangle_env_lines)
     stack_dump_file = open(STACK_DUMP_FILE, "a", buffering=1)  # noqa: SIM115
     faulthandler.enable(file=stack_dump_file, all_threads=True)
     faulthandler.register(signal.SIGINT, file=stack_dump_file, all_threads=True, chain=True)
@@ -221,36 +221,31 @@ def main(argv=None):
                 bound_history = history
 
                 def run_callback(force_reprocessing=False):
+                    def _recorded(_results, _plugin_count, _errored_count, _start):
+                        _counters, _ = _record_plugin_run(
+                            _results,
+                            _plugin_count,
+                            _errored_count,
+                            _start,
+                            "adhoc",
+                            lambda counters, overhead: bound_history.add_adhoc_run(ts=datetime.datetime.now(tz=CTR_TZ), plugin_counters=counters, overhead_ms=overhead),
+                        )
+                        return {"ts": datetime.datetime.now(tz=CTR_TZ).isoformat(), "counters": _counters}
+
                     def _do_run():
                         callback_start = time.perf_counter()
                         database.database_reconnect()
                         plugin.config.force_reprocessing = force_reprocessing
                         _, callback_results, callback_plugin_count, callback_errored_count = _run_plugins(filter_plugins=args.filter_plugins)
                         plugin.config.force_reprocessing = False
-                        callback_counters, _ = _record_plugin_run(
-                            callback_results,
-                            callback_plugin_count,
-                            callback_errored_count,
-                            callback_start,
-                            "adhoc",
-                            lambda counters, overhead: bound_history.add_adhoc_run(ts=datetime.datetime.now(tz=CTR_TZ), plugin_counters=counters, overhead_ms=overhead),
-                        )
-                        return {"ts": datetime.datetime.now(tz=CTR_TZ).isoformat(), "counters": callback_counters}
+                        return _recorded(callback_results, callback_plugin_count, callback_errored_count, callback_start)
 
                     try:
                         return bound_history.execute_adhoc(_do_run)
                     except TimeoutError as exception:
                         print_log("Wrangle", "Timed out acquiring run lock, recording errored run", exception=exception, level="error")
                         failed_results = _failed_run_results(active_plugins)
-                        callback_counters, _ = _record_plugin_run(
-                            failed_results,
-                            len(failed_results),
-                            len(failed_results),
-                            time.perf_counter(),
-                            "adhoc",
-                            lambda counters, overhead: bound_history.add_adhoc_run(ts=datetime.datetime.now(tz=CTR_TZ), plugin_counters=counters, overhead_ms=overhead),
-                        )
-                        return {"ts": datetime.datetime.now(tz=CTR_TZ).isoformat(), "counters": callback_counters}
+                        return _recorded(failed_results, len(failed_results), len(failed_results), time.perf_counter())
 
                 web_server.start_server(http_port, history, run_callback)
                 print_log("Wrangle", f"HTTP server listening on port [{http_port}]")
@@ -267,6 +262,18 @@ def main(argv=None):
         if args.disable_loop:
             while True:
                 time.sleep(3600)
+
+        def _recorded_loop(_history, _results, _plugin_count, _errored_count, _start, _start_dt, _previous_ms):
+            return _record_plugin_run(
+                _results,
+                _plugin_count,
+                _errored_count,
+                _start,
+                "loop",
+                lambda counters, overhead: _history.add_run(ts=datetime.datetime.now(tz=CTR_TZ), plugin_counters=counters, loop_overhead_ms=overhead, start_ts=_start_dt),
+                extra_overhead_ms=_previous_ms,
+            )[1]
+
         prev_add_run_ms = 0
         while True:
             cycle_start = time.perf_counter()
@@ -278,43 +285,19 @@ def main(argv=None):
                     success, plugin_results, plugin_count, plugin_errored_count = _run_plugins(filter_plugins=args.filter_plugins)
                     plugin.config.force_reprocessing = False
                     if history is not None and args.poll_period > 0:
-                        _, prev_add_run_ms = _record_plugin_run(
-                            plugin_results,
-                            plugin_count,
-                            plugin_errored_count,
-                            cycle_start,
-                            "loop",
-                            lambda counters, overhead, h=history, s=cycle_start_dt: h.add_run(ts=datetime.datetime.now(tz=CTR_TZ), plugin_counters=counters, loop_overhead_ms=overhead, start_ts=s),
-                            extra_overhead_ms=prev_add_run_ms,
-                        )
+                        prev_add_run_ms = _recorded_loop(history, plugin_results, plugin_count, plugin_errored_count, cycle_start, cycle_start_dt, prev_add_run_ms)
                         success = not history.is_errored()
             except TimeoutError as exception:
                 print_log("Wrangle", "Timed out acquiring run lock, recording errored run", exception=exception, level="error")
                 success, plugin_results, plugin_count, plugin_errored_count = False, _failed_run_results(active_plugins), len(active_plugins), len(active_plugins)
                 if history is not None and args.poll_period > 0:
-                    _, prev_add_run_ms = _record_plugin_run(
-                        plugin_results,
-                        plugin_count,
-                        plugin_errored_count,
-                        cycle_start,
-                        "loop",
-                        lambda counters, overhead, h=history, s=cycle_start_dt: h.add_run(ts=datetime.datetime.now(tz=CTR_TZ), plugin_counters=counters, loop_overhead_ms=overhead, start_ts=s),
-                        extra_overhead_ms=prev_add_run_ms,
-                    )
+                    prev_add_run_ms = _recorded_loop(history, plugin_results, plugin_count, plugin_errored_count, cycle_start, cycle_start_dt, prev_add_run_ms)
             except Exception as exception:
                 print_log("Wrangle", "Unexpected error during run cycle, continuing to next poll", exception=exception, level="error")
                 success, plugin_results, plugin_count, plugin_errored_count = False, _failed_run_results(active_plugins), len(active_plugins), len(active_plugins)
                 if history is not None and args.poll_period > 0:
                     with contextlib.suppress(Exception):
-                        _, prev_add_run_ms = _record_plugin_run(
-                            plugin_results,
-                            plugin_count,
-                            plugin_errored_count,
-                            cycle_start,
-                            "loop",
-                            lambda counters, overhead, h=history, s=cycle_start_dt: h.add_run(ts=datetime.datetime.now(tz=CTR_TZ), plugin_counters=counters, loop_overhead_ms=overhead, start_ts=s),
-                            extra_overhead_ms=prev_add_run_ms,
-                        )
+                        prev_add_run_ms = _recorded_loop(history, plugin_results, plugin_count, plugin_errored_count, cycle_start, cycle_start_dt, prev_add_run_ms)
             if not args.poll_period:
                 if history is not None:
                     _record_plugin_run(

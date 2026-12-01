@@ -136,7 +136,7 @@ def test_reprocess():
         assert query_table_count(table) >= count
 
 
-_DOCKER_LOG_SKIP = (": Starting ...", ": Environment:", "]:   WRANGLE_")
+_DOCKER_LOG_SKIP = (": Starting ...", ": Environment", "]:   WRANGLE_")
 
 
 def _stream_docker_logs(log_process: subprocess.Popen) -> None:

@@ -17,10 +17,9 @@ import time
 import urllib.error
 import urllib.request
 from datetime import UTC, date, datetime, timedelta
-from ftplib import FTP
 from os.path import exists, getmtime
+from pathlib import Path
 
-import dropbox
 import google
 import google.auth.transport.requests
 import google.oauth2.credentials
@@ -31,7 +30,6 @@ import httplib2
 import polars as pl
 import requests
 import yfinance as yf
-from dateutil import parser
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 from requests.adapters import HTTPAdapter
@@ -139,7 +137,7 @@ class SourcesMixin(ContractMixin):
                 response = urllib.request.urlopen(
                     request,
                     timeout=TIMEOUT_NETWORK_SECONDS,
-                    context=ssl._create_unverified_context(),
+                    context=ssl.create_default_context(),
                 )
                 modified_timestamp = get_modified(response.headers)
                 if modified_timestamp is not None and modified_timestamp_cached == modified_timestamp:
@@ -152,7 +150,7 @@ class SourcesMixin(ContractMixin):
             response = urllib.request.urlopen(
                 urllib.request.Request(url_file, headers=client),
                 timeout=TIMEOUT_NETWORK_SECONDS,
-                context=ssl._create_unverified_context(),
+                context=ssl.create_default_context(),
             )
             if not exists(dirname(local_path)):
                 os.makedirs(dirname(local_path))
@@ -209,7 +207,7 @@ class SourcesMixin(ContractMixin):
                         headers={"Authorization": f"Bearer {os.environ.get('REDBARK_TOKEN', '')}", "Content-Type": "application/json", "User-Agent": "curl/8.0"},
                     ),
                     timeout=TIMEOUT_NETWORK_SECONDS,
-                    context=ssl._create_unverified_context(),
+                    context=ssl.create_default_context(),
                 )
 
             return json.loads(self._throttled("redbark", _sent, urllib_failed).read().decode())
@@ -247,73 +245,6 @@ class SourcesMixin(ContractMixin):
         self.print_log(f"File [{label}] downloaded to [{local_path}]", started=started_time)
         self.add_counter(CTR_SRC_SOURCES, CTR_ACT_DOWNLOADED)
         return DownloadResult(DownloadStatus.DOWNLOADED, [local_path], data_frame=rows_df)
-
-    @_timed(CTR_ACT_MARSHALL_MILLIS)
-    def ftp_download(
-        self,
-        url_file: str,
-        local_path: str,
-        check: bool = True,
-        ignore: bool = False,
-    ) -> DownloadResult:
-        """
-        Fetches `url_file` over FTP to `local_path`, stamped with the server's `MDTM`. With `check` a cache
-        whose stamp still matches is kept, without it any cache is kept; downloads disabled serve the cache, and
-        `ignore` silences a failed fetch.
-        """
-        started_time = time.time()
-        local_path = abspath(local_path).lower()
-        label = basename(local_path).split(".")[0]
-        effective_force = config.force_downloads
-        if config.disable_source_downloads:
-            if isfile(local_path):
-                self.print_log(f"File [{label}] cached at [{local_path}]", started=started_time, level="debug")
-                self.add_counter(CTR_SRC_SOURCES, CTR_ACT_CACHED)
-                return DownloadResult(DownloadStatus.CACHED, [local_path])
-            if config.force_reprocessing:
-                self.add_counter(CTR_SRC_SOURCES, CTR_ACT_SKIPPED)
-                return DownloadResult(DownloadStatus.SKIPPED, [])
-            return DownloadResult(DownloadStatus.FAILED, [])
-        if not effective_force and not check and isfile(local_path):
-            self.print_log(f"File [{label}] cached at [{local_path}]", started=started_time, level="debug")
-            self.add_counter(CTR_SRC_SOURCES, CTR_ACT_CACHED)
-            return DownloadResult(DownloadStatus.CACHED, [local_path])
-        url_server = url_file.replace("ftp://", "").split("/")[0]
-        url_path = url_file.split(url_server)[-1]
-        client = None
-        try:
-            client = FTP(url_server, timeout=TIMEOUT_NETWORK_SECONDS)
-            client.login()
-            modified_timestamp = int(parser.parse(client.voidcmd(f"MDTM {url_path}")[4:].strip()).replace(tzinfo=UTC).timestamp())
-            if not effective_force and check and isfile(local_path):
-                modified_timestamp_cached = int(getmtime(local_path))
-                if modified_timestamp_cached == modified_timestamp:
-                    self.print_log(f"File [{label}] cached at [{local_path}]", started=started_time, level="debug")
-                    self.add_counter(CTR_SRC_SOURCES, CTR_ACT_CACHED)
-                    client.quit()
-                    return DownloadResult(DownloadStatus.CACHED, [local_path])
-            if not exists(dirname(local_path)):
-                os.makedirs(dirname(local_path))
-            with open(local_path, "wb") as local_file:
-                client.retrbinary(f"RETR {url_path}", local_file.write)
-            try:
-                os.utime(local_path, (modified_timestamp, modified_timestamp))
-            except Exception as exception:
-                self.print_log(
-                    f"File [{label}] FTP downloaded file [{local_path}] modified timestamp set failed [{modified_timestamp}]",
-                    exception=exception,
-                )
-            self.print_log(f"File [{label}] downloaded to [{local_path}]", started=started_time)
-            self.add_counter(CTR_SRC_SOURCES, CTR_ACT_DOWNLOADED)
-            client.quit()
-            return DownloadResult(DownloadStatus.DOWNLOADED, [local_path])
-        except Exception as exception:
-            if client is not None:
-                client.quit()
-            if not ignore:
-                self.print_log(f"File [{label}] not available at [{url_file}]", exception=exception)
-                self.add_counter(CTR_SRC_SOURCES, CTR_ACT_ERRORED)
-        return DownloadResult(DownloadStatus.FAILED, [])
 
     @_timed(CTR_ACT_MARSHALL_MILLIS)
     def stock_download(
@@ -545,7 +476,7 @@ class SourcesMixin(ContractMixin):
             return
         try:
             database.database_ensure_table(table_name, database.database_connection)
-            database.database_upsert(long_df, table_name, database.database_connection, database.DSN)
+            database.database_upsert(long_df, table_name, database.database_connection, database.database_dsn)
             dataframe_print(self.name, long_df, print_label=print_label, print_verb="uploaded", print_suffix=f"to [{table_name}]", started=started_time)
         except Exception as exception:
             self.print_log(f"DataFrame{'' if print_label is None else f' [{print_label}]'} write failed", exception=exception)
@@ -819,7 +750,7 @@ class SourcesMixin(ContractMixin):
                 self.sheet_typed(data_df.with_columns([pl.col(column).dt.strftime("%Y-%m-%d") for column in columns if data_df[column].dtype == pl.Date]).cast(pl.Utf8), schema)
             )
             and formatted == isfile(format_path)
-            and (not formatted or self._sheet_format_cached(format_path) == layout)
+            and (not formatted or json.loads(Path(format_path).read_text()) == layout)
         ):
             self.print_log(f"Sheet [{label}] status [{UploadStatus.UNCHANGED.name}] since cached", started=started_time, level="debug")
             return UploadStatus.UNCHANGED
@@ -1144,90 +1075,6 @@ class SourcesMixin(ContractMixin):
             self.print_log(f"Sheet [{workbook_name}] tabs failed to create", exception=exception)
             self.add_counter(CTR_SRC_EGRESS, CTR_ACT_ERRORED)
         return created
-
-    @_timed(CTR_ACT_MARSHALL_MILLIS)
-    @_timed(CTR_ACT_MARSHALL_MILLIS)
-    def dropbox_download(self, dropbox_dir: str | None, local_dir: str, check: bool = True):
-        """
-        Downloads a Dropbox folder into `local_dir`, fetching files missing locally or, with `check`, whose
-        content hash differs. Returns each file's (present, downloaded).
-        """
-        if dropbox_dir is None:
-            return collections.OrderedDict()
-        started_time = time.time()
-
-        def file_hash(file_name) -> str:
-            block_digests: list[bytes] = []
-            with open(file_name, "rb") as f:
-                while True:
-                    block = f.read(4 * 1024 * 1024)
-                    if not block:
-                        break
-                    block_digests.append(hashlib.sha256(block).digest())
-            return hashlib.sha256(b"".join(block_digests)).hexdigest()
-
-        local_files = {}
-        for local_file in glob.glob(f"{local_dir}/*"):
-            local_files[basename(local_file).lower()] = {"hash": file_hash(local_file) if check else None, "modified": int(getmtime(local_file)) if check else None}
-        dropbox_files = {}
-        service = dropbox.Dropbox(os.getenv("DROPBOX_TOKEN", ""), timeout=int(TIMEOUT_NETWORK_SECONDS))
-        cursor: str | None = None
-        while True:
-            response = service.files_list_folder(dropbox_dir) if cursor is None else service.files_list_folder_continue(cursor)
-            for dropbox_file in response.entries:  # type: ignore[union-attr]
-                dropbox_files[dropbox_file.name] = {
-                    "id": dropbox_file.id,
-                    "hash": dropbox_file.content_hash,
-                    "modified": int(dropbox_file.client_modified.replace(tzinfo=UTC).timestamp()),
-                }
-            if response.has_more:  # type: ignore[union-attr]
-                cursor = response.cursor  # type: ignore[union-attr]
-            else:
-                break
-        self.print_log(
-            f"Directory [{basename(local_dir)}] listed [{len(dropbox_files)}] files from [https://www.dropbox.com/home/{dropbox_dir}]",
-            started=started_time,
-        )
-        started_time = time.time()
-        actioned_files = {}
-        for dropbox_file in dropbox_files:
-            started_time_file = time.time()
-            file_actioned = False
-            local_path = abspath(f"{local_dir}/{dropbox_file}").lower()
-            label = basename(local_path).split(".")[0]
-            dropbox_file_lower = dropbox_file.lower()
-            if dropbox_file_lower not in local_files or (
-                check and (dropbox_files[dropbox_file]["modified"] != local_files[dropbox_file_lower]["modified"] or dropbox_files[dropbox_file]["hash"] != local_files[dropbox_file_lower]["hash"])
-            ):
-                try:
-                    if not exists(dirname(local_path)):
-                        os.makedirs(dirname(local_path))
-                    with open(local_path, "wb") as local_file:
-                        _, response = service.files_download(path=f"{dropbox_dir}/{dropbox_file}")  # type: ignore[misc]
-                        local_file.write(response.content)
-                    try:
-                        os.utime(local_path, (dropbox_files[dropbox_file]["modified"], dropbox_files[dropbox_file]["modified"]))
-                    except Exception as exception:
-                        self.print_log(
-                            f"File [{label}] downloaded file [{local_path}] modified timestamp set failed [{dropbox_files[dropbox_file]['modified']}]",
-                            exception=exception,
-                        )
-                    local_files[dropbox_file_lower] = {"hash": dropbox_files[dropbox_file]["hash"], "modified": dropbox_files[dropbox_file]["modified"]}
-                    file_actioned = True
-                    self.add_counter(CTR_SRC_SOURCES, CTR_ACT_DOWNLOADED)
-                    self.print_log(f"File [{label}] downloaded to [{local_path}]", started=started_time_file)
-                except Exception as exception:
-                    self.print_log(f"File [{label}] failed to download from [https://www.dropbox.com/home/{dropbox_dir}/{dropbox_file}]", exception=exception)
-                    self.add_counter(CTR_SRC_SOURCES, CTR_ACT_ERRORED)
-            else:
-                self.add_counter(CTR_SRC_SOURCES, CTR_ACT_CACHED)
-                self.print_log(f"File [{label}] cached at [{local_path}]", started=started_time_file, level="debug")
-            actioned_files[local_path] = True, file_actioned
-        self.print_log(
-            f"Directory [{basename(local_dir).title()}] downloaded [{len(actioned_files)}] files from [https://www.dropbox.com/home/{dropbox_dir}]",
-            started=started_time,
-        )
-        return collections.OrderedDict(sorted(actioned_files.items()))
 
     def drive_synchronise(self, drive_dir, local_dir, download=True, upload=False, errors=None):
         """
@@ -1571,11 +1418,6 @@ class SourcesMixin(ContractMixin):
             index, remainder = divmod(index - 1, 26)
             letters = chr(ord("A") + remainder) + letters
         return letters
-
-    @staticmethod
-    def _sheet_format_cached(format_path):
-        with open(format_path) as format_file:
-            return json.load(format_file)
 
     def _sheet_moved(self, drive_key, workbook_name, sheet_name, schema) -> bool:
         return self.sheet_download(drive_key, workbook_name, sheet_name, schema=schema).file_status != DownloadStatus.CACHED

@@ -5,7 +5,7 @@ refresh_setup "$0"
 
 # Ensure last run data dir is populated, then clean and repopulate test data from last run
 refresh_download
-rm -rf "${REPO_TEST_DIR}"/*
+rm -rf "${REPO_TEST_DIR:?}"/*
 find "${REPO_TEST_RUN_DIR}" -maxdepth 1 -type f -name '[!_]*' -exec cp -vpf {} "${REPO_TEST_DIR}"/ \;
 
 # Add cache files

@@ -187,12 +187,12 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         while not completed.wait(timeout=30):
             self.wfile.write(b"1\r\n \r\n")
-        if run_error[0] is not None:
-            self.wfile.write(b"0\r\n\r\n")
-            return
         callback_result = run_result[0]
-        plugin_counters = callback_result["counters"]  # type: ignore[index]
-        response_body = json.dumps({"ts": callback_result["ts"], "counters": {"summary": aggregate_summary(plugin_counters), **plugin_counters}}).encode("utf-8")  # type: ignore[index]
+        if run_error[0] is not None or callback_result is None:
+            response_body = json.dumps({"error": {"code": "run_failed", "message": "run failed"}}).encode("utf-8")
+        else:
+            plugin_counters = callback_result["counters"]
+            response_body = json.dumps({"ts": callback_result["ts"], "counters": {"summary": aggregate_summary(plugin_counters), **plugin_counters}}).encode("utf-8")
         self.wfile.write(f"{len(response_body):x}\r\n".encode() + response_body + b"\r\n0\r\n\r\n")
 
     def _send_text(self, body: bytes, code: int = 200):
@@ -271,35 +271,18 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._head:
             self.wfile.write(body)
 
-    @staticmethod
-    def _parse_last_param(params):
-        last_str = params.get("last")
-        if last_str is None:
-            return None, None
-        try:
-            last_count = int(last_str)
-            if last_count < 1:
-                raise ValueError()
-        except ValueError:
-            return None, (400, "invalid_last", "last must be integer >= 1")
-        return last_count, None
-
-    @staticmethod
-    def _parse_plugin_param(params, snapshot):
-        plugin_name = params.get("plugin")
-        if plugin_name is None:
-            return None, None
-        if plugin_name not in snapshot.plugins:
-            return None, (404, "unknown_plugin", f"unknown plugin [{plugin_name}]")
-        return plugin_name, None
-
     def _apply_filters(self, snapshot, params):
-        last_count, error = self._parse_last_param(params)
-        if error:
-            return None, error
-        plugin_name, error = self._parse_plugin_param(params, snapshot)
-        if error:
-            return None, error
+        last_count = None
+        if params.get("last") is not None:
+            try:
+                last_count = int(params["last"])
+            except ValueError:
+                last_count = 0
+            if last_count < 1:
+                return None, (400, "invalid_last", "last must be integer >= 1")
+        plugin_name = params.get("plugin")
+        if plugin_name is not None and plugin_name not in snapshot.plugins:
+            return None, (404, "unknown_plugin", f"unknown plugin [{plugin_name}]")
         result = dataclasses.asdict(snapshot)
         if plugin_name is not None:
             filtered_plugins = [plugin for plugin in result["plugins"] if plugin == "summary" or plugin == plugin_name]

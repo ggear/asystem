@@ -29,6 +29,7 @@ import tomllib
 import unittest
 import urllib.error
 import urllib.parse
+import urllib.request
 import urllib.response
 from collections.abc import Iterable
 from datetime import date as date_type
@@ -92,7 +93,7 @@ from wrangle.plugin.interest import COLUMNS as INTEREST_COLUMNS
 from wrangle.plugin.interest import REPOS_INTEREST
 from wrangle.plugin.logger import LOG_LEVELS, dataframe_print, print_log
 from wrangle.server import feeds
-from wrangle.server.server import CHART_SPEC, STATIC_ROOT_DIR, TEMPLATE, THEMES
+from wrangle.server.server import CHART_SPEC, STATIC_ROOT_DIR, TEMPLATE, THEMES, start_server
 
 ########################################################################################################################
 # NOTES:
@@ -1452,6 +1453,18 @@ class WrangleTest(unittest.TestCase):
                     assert_file_column_values("Code", ["TRANSACTIONS_UNCLASSIFIED_CURRENT", "TRANSACTIONS_UNVETTED_CURRENT", "TRANSACTION_GONE"], sort_by=["Code"]),
                     assert_file_column_values("Key", ["2026", "2026", "h2"], sort_by=["Code"]),
                 ],
+            },
+        )
+
+    # A committed manual balances file that no longer reads is raised unreadable and nothing is derived, the run carrying on
+    def test_bank_local_partial_86(self):
+        self._bank_run(
+            "partial_86",
+            rerun=False,
+            errored={plugin.CTR_SRC_FILES: 1, plugin.CTR_SRC_DATA: 2},
+            file_asserts={
+                "manual_balances_2025.csv": [assert_file_size(min_rows=1, max_rows=1), assert_file_column_values("Balance Manual", ["abc"])],
+                "__bank_logs.csv": [assert_file_column_values("Code", ["BALANCE_MANUAL_STALE", "FILE_UNREADABLE"], sort_by=["Code"])],
             },
         )
 
@@ -3448,6 +3461,32 @@ class WrangleTest(unittest.TestCase):
             history.add_run(now + datetime.timedelta(seconds=3), {"bank": _counters(1), "equity": _counters(0)})
             self.assertTrue(history.is_errored("bank"))
             self.assertTrue(history.is_errored())
+
+    def test_server_run_answers_a_failed_run_with_an_error(self):
+        def _failed(force_reprocessing=False):
+            raise RuntimeError("run broke")
+
+        def _passed(force_reprocessing=False):
+            return {"ts": "2026-01-15T12:00:00+08:00", "counters": {"bank": {plugin.CTR_SRC_DATA: {plugin.CTR_ACT_ERRORED: 0}}}}
+
+        for name, run_callback, expected_body in (
+            ("failed", _failed, {"error": {"code": "run_failed", "message": "run failed"}}),
+            (
+                "passed",
+                _passed,
+                {"ts": "2026-01-15T12:00:00+08:00", "counters": {"summary": {plugin.CTR_SRC_DATA: {plugin.CTR_ACT_ERRORED: 0}}, "bank": {plugin.CTR_SRC_DATA: {plugin.CTR_ACT_ERRORED: 0}}}},
+            ),
+        ):
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                server, _ = start_server(0, RunHistory(plugins=["bank"], cache_dir=tmp, poll_period_minutes=30, raw_label="1d"), run_callback)
+                try:
+                    request = urllib.request.Request(f"http://localhost:{server.server_address[1]}/api/v1/run", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+                    with urllib.request.urlopen(request, timeout=10) as response:
+                        self.assertEqual(200, response.status)
+                        self.assertEqual(expected_body, json.loads(response.read()))
+                finally:
+                    server.shutdown()
+                    server.server_close()
 
     def test_dashboard_history_ignores_different_plugin_scope(self):
         counters = {

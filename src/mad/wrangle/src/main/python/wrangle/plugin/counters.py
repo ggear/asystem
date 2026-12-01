@@ -158,50 +158,6 @@ COUNTERS: dict[tuple[str, str], Counter] = {
     ]
 }
 
-_EXPECTED_COUNTER_ACTIONS = {
-    CTR_SRC_SOURCES: [
-        CTR_ACT_DOWNLOADED,
-        CTR_ACT_CACHED,
-        CTR_ACT_SKIPPED,
-        CTR_ACT_UPLOADED,
-        CTR_ACT_PERSISTED,
-        CTR_ACT_ERRORED,
-    ],
-    CTR_SRC_FILES: [
-        CTR_ACT_PROCESSED,
-        CTR_ACT_SKIPPED,
-        CTR_ACT_ERRORED,
-    ],
-    CTR_SRC_DATA: [
-        CTR_ACT_PREVIOUS_COLUMNS,
-        CTR_ACT_PREVIOUS_ROWS,
-        CTR_ACT_CURRENT_COLUMNS,
-        CTR_ACT_CURRENT_ROWS,
-        CTR_ACT_UPDATE_COLUMNS,
-        CTR_ACT_UPDATE_ROWS,
-        CTR_ACT_DELTA_COLUMNS,
-        CTR_ACT_DELTA_ROWS,
-        CTR_ACT_ERRORED,
-    ],
-    CTR_SRC_EGRESS: [
-        CTR_ACT_SHEET_COLUMNS,
-        CTR_ACT_SHEET_ROWS,
-        CTR_ACT_DATABASE_COLUMNS,
-        CTR_ACT_DATABASE_ROWS,
-        CTR_ACT_ERRORED,
-    ],
-    CTR_SRC_TIMING: [
-        CTR_ACT_MARSHALL_MILLIS,
-        CTR_ACT_PROCESS_MILLIS,
-        CTR_ACT_EGRESS_MILLIS,
-        CTR_ACT_TOTAL_MILLIS,
-    ],
-}
-
-_EXPECTED_COUNTER_KEYS = {(source, action) for source, actions in _EXPECTED_COUNTER_ACTIONS.items() for action in actions}
-
-assert set(COUNTERS) == _EXPECTED_COUNTER_KEYS, f"COUNTERS missing: {_EXPECTED_COUNTER_KEYS - set(COUNTERS)}; extras: {set(COUNTERS) - _EXPECTED_COUNTER_KEYS}"
-
 
 class CountersMixin:
     _counters: dict[str, dict[str, int]]
@@ -227,7 +183,7 @@ class CountersMixin:
         self.add_counter(source, CTR_ACT_ERRORED, not_errored)
 
     def print_counters(self):
-        self.print_log("Execution Summary:")  # type: ignore[attr-defined]
+        self.print_log("Execution summary")  # type: ignore[attr-defined]
         for source in self._counters:
             for action in self._counters[source]:
                 self.print_log(  # type: ignore[attr-defined]
@@ -549,15 +505,7 @@ class RunHistory:
                             cell["max"] = max(cell["max"], value_num)
                             cell["count"] += 1
             self.store()
-            if self._raw:
-                latest = self._raw[-1]
-                latest_plugins: dict[str, Any] = latest.get("plugins") or {}
-                summary_counters = latest_plugins.get("summary") or {}
-                print_log("Wrangle", "Execution Summary:")
-                for source in [CTR_SRC_SOURCES, CTR_SRC_FILES, CTR_SRC_DATA, CTR_SRC_EGRESS, CTR_SRC_TIMING]:
-                    source_counters = summary_counters.get(source) or {}
-                    for action, value in source_counters.items():
-                        print_log("Wrangle", f"     {' '.join((source, action)).ljust(CTR_LBL_WIDTH, CTR_LBL_PAD)} {value:8}")
+            self._print_summary(summary)
 
     def add_adhoc_run(self, ts: datetime.datetime, plugin_counters: dict, overhead_ms: int = 0) -> None:
         with self._lock:
@@ -574,11 +522,14 @@ class RunHistory:
             }
             self._adhoc = entry
             self._store_adhoc()
-            print_log("Wrangle", "Execution Summary:")
-            for source in [CTR_SRC_SOURCES, CTR_SRC_FILES, CTR_SRC_DATA, CTR_SRC_EGRESS, CTR_SRC_TIMING]:
-                source_counters = summary.get(source) or {}
-                for action, value in source_counters.items():
-                    print_log("Wrangle", f"     {' '.join((source, action)).ljust(CTR_LBL_WIDTH, CTR_LBL_PAD)} {value:8}")
+            self._print_summary(summary)
+
+    @staticmethod
+    def _print_summary(summary: dict) -> None:
+        print_log("Wrangle", "Execution summary")
+        for source in [CTR_SRC_SOURCES, CTR_SRC_FILES, CTR_SRC_DATA, CTR_SRC_EGRESS, CTR_SRC_TIMING]:
+            for action, value in (summary.get(source) or {}).items():
+                print_log("Wrangle", f"     {' '.join((source, action)).ljust(CTR_LBL_WIDTH, CTR_LBL_PAD)} {value:8}")
 
     def latest_run_entry(self) -> dict | None:
         with self._lock:

@@ -4,11 +4,55 @@ willywindforecast:
   forecast_days: 7
   poll_period_hours: 3
 #######################################################################################
-sensor:
-  - platform: geo_rss_events
-    name: DFES Incidents Metro South East
-    radius: 30
-    url: https://api.emergency.wa.gov.au/v1/rss/incidents?region=METRO%20NORTH%20EAST
+rest_command:
+  #####################################################################################
+  dfes_incidents:
+    url: https://api.emergency.wa.gov.au/v1/incidents
+    method: GET
+    timeout: 20
+#######################################################################################
+template:
+  #####################################################################################
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/5"
+    actions:
+      - action: rest_command.dfes_incidents
+        response_variable: dfes
+        continue_on_error: true
+    variables:
+      dfes_valid: >-
+        {{ dfes is defined and dfes.status == 200 and dfes.content is mapping and dfes.content.incidents is defined }}
+      dfes_bushfires: >-
+        {%- set ns = namespace(found=[]) %}
+        {%- for incident in (dfes.content.incidents if dfes_valid else [])
+            if incident['incident-type'] == 'Bushfire' and incident['incident-status'] != 'Monitoring' %}
+        {%- set km = distance(incident.location.latitude, incident.location.longitude) %}
+        {%- if km is not none and km <= 30 %}
+        {%- set ns.found = ns.found + [{
+              'suburbs': incident.suburbs | join(' and '),
+              'lga': incident.lga | join(' and '),
+              'status': incident['incident-status'],
+              'cad_id': incident['cad-id'],
+              'distance': km | round(0) | int }] %}
+        {%- endif %}
+        {%- endfor %}
+        {{- ns.found | sort(attribute='distance') }}
+    sensor:
+      #################################################################################
+      - unique_id: dfes_incidents_bushfire
+        default_entity_id: sensor.template_dfes_incidents_bushfire
+        name: DFES Incidents Bushfire
+        icon: mdi:fire-alert
+        availability: >-
+          {{ dfes_valid }}
+        state: >-
+          {{ dfes_bushfires | count }}
+        attributes:
+          incidents: >-
+            {{ dfes_bushfires }}
 #######################################################################################
 rest:
   - resource: https://mlserver.proxy.janeandgraham.com/v2/models/homeassistant_weatherstation_battery_1001/infer

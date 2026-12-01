@@ -7,7 +7,6 @@ orjson
 tabulate
 datetime
 
-dropbox
 yfinance
 pdftotext
 

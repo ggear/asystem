@@ -337,11 +337,18 @@ class Equity(plugin.Plugin):
                         _predecessor_files[_predecessor_file] = plugin.DownloadResult(plugin.DownloadStatus.DOWNLOADED, [_predecessor_file])
             return _predecessor_files
 
+        def _stock_file_superseded(_file_name, _file_bases):
+            _name_parts = basename(_file_name).removesuffix(".csv").split("_")
+            if len(_name_parts) < 3 or "-" not in _name_parts[-1] or int(_name_parts[-1].split("-")[0]) >= self.now().year:
+                return False
+            return "_".join(_name_parts[:-1]) + f"_{_name_parts[-1].split('-')[0]}.csv" in _file_bases
+
         stock_downloaded_count = 0
         if not plugin.config.disable_source_downloads:
             # 1.1 Download Stock and Fund Data
             for stock in STOCK:
                 ticker = stock.strip()
+                symbol = f"{STOCK[stock]['prefix'].strip()}{ticker}{'.' if STOCK[stock]['exchange'].strip() != '' else ''}{STOCK[stock]['exchange'].strip()}"
                 today = self.now()
                 stock_start = datetime.strptime(STOCK[stock]["start"], "%Y-%m").replace(tzinfo=UTC)
                 for year in range(stock_start.year, today.year + 1):
@@ -351,7 +358,7 @@ class Equity(plugin.Plugin):
                                 file_name = f"{self.local_cache}/yahoo_{ticker.lower()}_{year}-{month:02}.csv"
                                 result = self.stock_download(
                                     file_name,
-                                    f"{STOCK[stock]['prefix'].strip()}{ticker}{'.' if STOCK[stock]['exchange'].strip() != '' else ''}{STOCK[stock]['exchange'].strip()}",
+                                    symbol,
                                     f"{year}-{month:02}-01",
                                     f"{year}-{month:02}-{calendar.monthrange(year, month)[1]:02}",
                                     STOCK[stock]["end of day"],
@@ -365,7 +372,7 @@ class Equity(plugin.Plugin):
                         file_name = f"{self.local_cache}/yahoo_{ticker.lower()}_{year}.csv"
                         result = self.stock_download(
                             file_name,
-                            f"{STOCK[stock]['prefix'].strip()}{ticker}{'.' if STOCK[stock]['exchange'].strip() != '' else ''}{STOCK[stock]['exchange'].strip()}",
+                            symbol,
                             f"{year}-{start_month:02}-01",
                             f"{year}-12-31",
                             STOCK[stock]["end of day"],
@@ -384,13 +391,8 @@ class Equity(plugin.Plugin):
                 if basename(file_name).startswith("58861"):
                     statement_files[file_name] = files[file_name]
                 elif basename(file_name).startswith("yahoo"):
-                    file_base = basename(file_name)
-                    name_parts = file_base.removesuffix(".csv").split("_")
-                    if len(name_parts) >= 3 and "-" in name_parts[-1] and int(name_parts[-1].split("-")[0]) < self.now().year:
-                        year = name_parts[-1].split("-")[0]
-                        yearly_base = "_".join(name_parts[:-1]) + f"_{year}.csv"
-                        if any(basename(other_file) == yearly_base for other_file in files):
-                            continue
+                    if _stock_file_superseded(file_name, {basename(other_file) for other_file in files}):
+                        continue
                     if files[file_name][0] and (plugin.config.force_reprocessing or files[file_name][1]):
                         stock_files[file_name] = plugin.DownloadResult(plugin.DownloadStatus.DOWNLOADED if files[file_name][1] else plugin.DownloadStatus.CACHED, [file_name])
 
@@ -430,17 +432,9 @@ class Equity(plugin.Plugin):
         if plugin.config.force_reprocessing:
             stock_files = {file_path: plugin.DownloadResult(plugin.DownloadStatus.DOWNLOADED, [file_path]) for file_path in self.file_list(self.local_cache, "yahoo")}
             stock_file_bases = {basename(file_path) for file_path in stock_files}
-            stale_files = []
-            for file_name in stock_files:
-                file_base = basename(file_name)
-                name_parts = file_base.removesuffix(".csv").split("_")
-                if len(name_parts) >= 3 and "-" in name_parts[-1] and int(name_parts[-1].split("-")[0]) < self.now().year:
-                    year = name_parts[-1].split("-")[0]
-                    yearly_base = "_".join(name_parts[:-1]) + f"_{year}.csv"
-                    if yearly_base in stock_file_bases:
-                        self.print_log(f"Stale monthly file [{file_base}] found in repo, benign issue, but can delete", level="warning")
-                        stale_files.append(file_name)
+            stale_files = [file_name for file_name in stock_files if _stock_file_superseded(file_name, stock_file_bases)]
             for file_name in stale_files:
+                self.print_log(f"Stale monthly file [{basename(file_name)}] found in repo, benign issue, but can delete", level="warning")
                 del stock_files[file_name]
             statement_files = dict.fromkeys(self.file_list(self.local_cache, "58861"), (True, True))
             new_data = len(stock_files) > 0 or len(statement_files) > 0

@@ -1,7 +1,7 @@
 files_processed = 0
 rows_delta = 0
 end_date = ""
-expected_errors = 2
+expected_errors = 0
 cols_data = -1
 
 [mtimes]

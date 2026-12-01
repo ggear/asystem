@@ -20,11 +20,11 @@ DATABASE_ENV_VARS = (
 )
 
 database_connection: psycopg.Connection | None = None
-DSN: str | None = None
+database_dsn: str | None = None
 
 
 def database_open():
-    global database_connection, DSN
+    global database_connection, database_dsn
     if database_connection is not None:
         database_close()
     if config.disable_database_uploads and config.disable_database_downloads:
@@ -40,13 +40,20 @@ def database_open():
     try:
         connect_timeout = max(1, int(TIMEOUT_NETWORK_SECONDS))
         statement_timeout_ms = max(1, int(TIMEOUT_NETWORK_SECONDS * 1000))
-        DSN = (
+        database_dsn = (
             f"postgresql://{os.environ['WRANGLE_DATABASE_USER']}:{os.environ['WRANGLE_DATABASE_PASSWORD']}"
             f"@{os.environ['WRANGLE_DATABASE_HOST']}:{os.environ['WRANGLE_DATABASE_PORT']}"
             f"/{os.environ['WRANGLE_DATABASE_USER']}"
         )
         database_connection = psycopg.connect(
-            DSN, autocommit=False, connect_timeout=connect_timeout, keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=5, options=f"-c statement_timeout={statement_timeout_ms}"
+            database_dsn,
+            autocommit=False,
+            connect_timeout=connect_timeout,
+            keepalives=1,
+            keepalives_idle=30,
+            keepalives_interval=10,
+            keepalives_count=5,
+            options=f"-c statement_timeout={statement_timeout_ms}",
         )
         print_log(
             "Wrangle",
@@ -55,7 +62,7 @@ def database_open():
         )
     except Exception as exception:
         database_connection = None
-        DSN = None
+        database_dsn = None
         print_log(
             "Wrangle",
             "Database disabled, connection failed",
@@ -65,7 +72,7 @@ def database_open():
 
 
 def database_close():
-    global database_connection, DSN
+    global database_connection, database_dsn
     if database_connection is None:
         return
     try:
@@ -82,7 +89,7 @@ def database_close():
             exception=exception,
         )
     database_connection = None
-    DSN = None
+    database_dsn = None
     _ensured_tables.clear()
 
 

@@ -115,7 +115,7 @@
   entity: weather.bom_darlington
   icon_descriptor_sensor: sensor.bom_darlington_icon_descriptor_0
   forecast_sensor_prefix: sensor.bom_darlington_fire_danger
-  forecast_secondary_sensor_prefix: sensor.dfes_incidents_metro_south_east_any
+  forecast_secondary_sensor_prefix: sensor.template_dfes_incidents_bushfire
   forecast_rows: 4
   forecast_type: bushfire_daily
   locale: en-AU

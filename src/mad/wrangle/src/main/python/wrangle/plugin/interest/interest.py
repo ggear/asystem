@@ -42,6 +42,8 @@ COLUMNS = [f"{label} {period}".strip() for label in LABELS for period in ([""] +
 
 RETAIL_URL = "https://www.rba.gov.au/statistics/tables/xls/f04hist.xlsx"
 INFLATION_URL = "https://www.rba.gov.au/statistics/tables/xls/g01hist.xlsx"
+TERM_DEPOSIT_10K_3Y_SERIES = "FRDIRBTD10K3Y"
+INFLATION_ANNUAL_CPI_SERIES = "GCPIAGYP"
 
 REPOS_INTEREST = plugin.Repos(
     preview={
@@ -104,17 +106,11 @@ class Interest(plugin.Plugin):
                     # 5.1 Collect Rate Data
                     if retail_should_read:
                         retail_df = self.excel_read(retail_file, schema={"Series ID": pl.Date}, skip_rows=10, print_rows=12)
-
-                        # FRDIRBTD10K3Y is the term deposit rate, over $10k for 3 years
-                        retail_df = retail_df.select([pl.col("Series ID").alias("Date"), pl.col("FRDIRBTD10K3Y").alias("Bank")])
-
+                        retail_df = retail_df.select([pl.col("Series ID").alias("Date"), pl.col(TERM_DEPOSIT_10K_3Y_SERIES).alias("Bank")])
                         retail_df = retail_df.with_columns((pl.col("Date").dt.strftime("%Y-%m-01").str.to_date()).alias("Date"))
                     if inflation_should_read:
                         inflation_df = self.excel_read(inflation_file, schema={"Series ID": pl.Date}, skip_rows=10, print_rows=12)
-
-                        # GCPIAGYP is the annual consumer price index
-                        inflation_df = inflation_df.select([pl.col("Series ID").alias("Date"), pl.col("GCPIAGYP").alias("Inflation")])
-
+                        inflation_df = inflation_df.select([pl.col("Series ID").alias("Date"), pl.col(INFLATION_ANNUAL_CPI_SERIES).alias("Inflation")])
                         inflation_df = inflation_df.with_columns((pl.col("Date").dt.strftime("%Y-%m-01").str.to_date()).alias("Date"))
                 except Exception as exception:
                     self.print_log("Unexpected error processing interest source files", exception=exception)
@@ -148,12 +144,12 @@ class Interest(plugin.Plugin):
 
             def _aggregate_function(_data_df):
                 _columns = ["Date"]
-                for rate in LABELS:
-                    _columns.append(rate)
+                for _label in LABELS:
+                    _columns.append(_label)
                     for _period in PERIODS:
-                        _column = f"{rate} {_period}"
+                        _column = f"{_label} {_period}"
                         _columns.append(_column)
-                        _data_df = _data_df.with_columns((pl.col(rate).rolling_mean(window_size=PERIODS[_period])).alias(_column))
+                        _data_df = _data_df.with_columns((pl.col(_label).rolling_mean(window_size=PERIODS[_period])).alias(_column))
                 return _data_df.select(_columns).with_columns(cs.float().round(2))
 
             # 6. Commit
@@ -165,10 +161,10 @@ class Interest(plugin.Plugin):
                 interest_sheet_df = interest_current_df.filter(pl.col("Date") > pl.lit(date(2015, 1, 1))).sort("Date", descending=True)
                 self.sheet_upload(interest_sheet_df, self.remote_repos.sheet_key, workbook_name="Rates", sheet_name="Interest", add_filter=True)
                 self.database_upload(interest_delta_df.select(["Date"] + LABELS), metric_type="mean", period="1mo", unit="%", print_label="Interest_1_Month_Mean")
-                for int_period in PERIODS:
-                    interest_periodly_df = interest_delta_df.select(["Date"] + [f"{int_rate} {int_period}".strip() for int_rate in LABELS])
-                    interest_periodly_df.columns = ["Date"] + LABELS
-                    self.database_upload(interest_periodly_df, metric_type="mean", period=f"{PERIODS[int_period] / 12:0.0f}y", unit="%", print_label=f"Interest_{int_period}".replace(" ", "_"))
+                for period in PERIODS:
+                    interest_period_df = interest_delta_df.select(["Date"] + [f"{label} {period}".strip() for label in LABELS])
+                    interest_period_df.columns = ["Date"] + LABELS
+                    self.database_upload(interest_period_df, metric_type="mean", period=f"{PERIODS[period] / 12:0.0f}y", unit="%", print_label=f"Interest_{period}".replace(" ", "_"))
             self.print_log("Upload complete", started=started_time)
 
         except Exception as exception:

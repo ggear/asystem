@@ -98,11 +98,11 @@ class Currency(plugin.Plugin):
                     if plugin.config.force_reprocessing or file_status.file_status == plugin.DownloadStatus.DOWNLOADED:
                         new_data = True
                         try:
-                            rba_itr_df = self.excel_read(years_file, schema={"Series ID": pl.Date}, skip_rows=10, na_values=["CLOSED", "Closed", " --"])
-                            rba_itr_df = rba_itr_df.select(["Series ID", "FXRUSD", "FXRUKPS", "FXRSD"])
-                            rba_itr_df.columns = ["Date"] + PAIRS
-                            rba_itr_df = rba_itr_df.with_columns(pl.lit("RBA").alias("Source"))
-                            rba_df = pl.concat([rba_df, rba_itr_df])
+                            rba_years_df = self.excel_read(years_file, schema={"Series ID": pl.Date}, skip_rows=10, na_values=["CLOSED", "Closed", " --"])
+                            rba_years_df = rba_years_df.select(["Series ID", "FXRUSD", "FXRUKPS", "FXRSD"])
+                            rba_years_df.columns = ["Date"] + PAIRS
+                            rba_years_df = rba_years_df.with_columns(pl.lit("RBA").alias("Source"))
+                            rba_df = pl.concat([rba_df, rba_years_df])
                             dataframe_print(self.name, rba_df, print_label="RBA_FX", print_verb="concatenated")
                             self.add_counter(plugin.CTR_SRC_FILES, plugin.CTR_ACT_PROCESSED)
                         except Exception as exception:
@@ -179,10 +179,10 @@ class Currency(plugin.Plugin):
                 rba_sheet_df = rba_current_df.select(["Date"] + PAIRS).filter(pl.col("Date") > pl.lit(datetime.date(2006, 1, 1))).sort("Date", descending=True)
                 self.sheet_upload(rba_sheet_df, self.remote_repos.sheet_key, workbook_name="Rates", sheet_name="Currency", add_filter=True)
                 self.database_upload(rba_delta_df.select(["Date"] + PAIRS), metric_type="snapshot", period="1d", unit="$", print_label="Currency_1_Day_Snapshot")
-                for fx_period in PERIODS:
-                    rba_pctchange_df = rba_delta_df.select(["Date"] + [f"{fx_pair} {fx_period}".strip() for fx_pair in PAIRS])
-                    rba_pctchange_df.columns = ["Date"] + PAIRS
-                    self.database_upload(rba_pctchange_df, metric_type="delta", period=f"{PERIODS[fx_period]:0.0f}d", unit="%", print_label=f"Currency_{fx_period}".replace(" ", "_"))
+                for period in PERIODS:
+                    rba_change_df = rba_delta_df.select(["Date"] + [f"{pair} {period}".strip() for pair in PAIRS])
+                    rba_change_df.columns = ["Date"] + PAIRS
+                    self.database_upload(rba_change_df, metric_type="delta", period=f"{PERIODS[period]:0.0f}d", unit="%", print_label=f"Currency_{period}".replace(" ", "_"))
             self.print_log("Upload complete", started=started_time)
 
         except Exception as exception:
