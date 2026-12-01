@@ -34,7 +34,7 @@
 #        9.2  Upload Balances Tab: the recent readings, manual balances blue
 #        9.3  Upload Transactions Tabs: each year whose files reached Drive
 #        9.4  Upload Summary Tab: closed month totals and what each includes
-#        9.5  Upload Logs Tab: this run's problems and the last 30 days'
+#        9.5  Upload Logs Tab: current and recent problems, bar closed accounts
 #    10. Snapshot: move the bases forward for what was persisted
 #        10.1 Commit Bases: each tab as uploaded, or as read once on Drive
 #        10.2 Log Changes: operator changes to files that reached Drive
@@ -2636,7 +2636,21 @@ class Bank(plugin.Plugin):
                     )
 
         # 9.5 Upload Logs Tab
-        logs_df = self.logs_merged(errors, today)
+        closed_accounts_df = _bank_accounts_current().filter(pl.col("Status") == ACCOUNT_STATUS_CLOSED)
+        closed_transactions_df = transactions_current_df.filter(pl.col("Account ID").is_in(closed_accounts_df["Account ID"].implode()))
+        closed_balances_df = balances_current_df.filter(pl.col("Account ID").is_in(closed_accounts_df["Account ID"].implode()))
+        logs_df = self.logs_merged(
+            errors,
+            today,
+            {
+                *closed_accounts_df["Account ID"],
+                *closed_accounts_df["Redbark Account ID"].drop_nulls(),
+                *closed_transactions_df["Transaction ID"],
+                *closed_transactions_df["Source ID"].drop_nulls(),
+                *closed_balances_df["Balance ID"],
+                *closed_balances_df.select(pl.format("{} {}", "Account", "Date").alias("__key"))["__key"].drop_nulls(),
+            },
+        )
         if committed:
             _bank_tab_uploaded("Logs", logs_df, plugin.LOG_RAW_COLUMNS, {}, {}, [], plugin.LOG_SCHEMA)
         self.print_log(f"Tabs uploaded [{', '.join(tabs_uploaded)}] skipped unchanged [{', '.join(tabs_unchanged)}] skipped moved [{', '.join(tabs_moved)}] failed [{', '.join(tabs_failed)}]")

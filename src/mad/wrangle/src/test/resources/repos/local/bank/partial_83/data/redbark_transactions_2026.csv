@@ -1,0 +1,3 @@
+Date,Account,Amount,Amount Split,Description,Bank Code,Merchant Code,Category,Category Manual,Category Auto,Account ID,Source ID,Transaction ID,Vetted
+2026-01-05,One,-12.5,-12.5,Coffee,FOOD_AND_DRINK,,,,,540a8918175f5ca38559395087eb552c,t1,,
+2026-01-06,Two,-8.0,-8.0,Lunch,FOOD_AND_DRINK,,,,,69c576ba31725c77a2ff31acd55cfbca,t2,,

@@ -32,7 +32,7 @@ class LogsMixin(ContractMixin):
         )
         self.print_log(f"{self.name} {kind.lower()} [{code}] tab [{tab}] key [{key}] {detail}", level={LOG_KIND_ERROR: "error", LOG_KIND_WARNING: "warning"}.get(kind, "info"))
 
-    def logs_merged(self, errors, today):
+    def logs_merged(self, errors, today, keys_dropped):
         started_time = time.time()
         logs_file = abspath(f"{self.local_cache}/__{self.name.lower()}_logs.csv")
         prior_df = self.csv_read(logs_file, schema=LOG_SCHEMA, print_rows=0) if isfile(logs_file) else pl.DataFrame(schema=LOG_SCHEMA)
@@ -79,6 +79,7 @@ class LogsMixin(ContractMixin):
         logs_df = (
             pl.concat([standing_df, resolved_df, records_df])
             .filter(pl.col("Code").is_in(list(kinds)) & ((pl.col("State") == LOG_STATE_CURRENT) | (pl.col("Code").is_in(kept) & (pl.col("Date Raised") > today - timedelta(days=LOG_RECORD_DAYS)))))
+            .filter(~pl.col("Key").is_in(list(keys_dropped)).fill_null(False))
             .with_columns(pl.col("Code").replace_strict(kinds).alias("Kind"))
             .with_columns(pl.when((pl.col("State") == LOG_STATE_HISTORIC) & (pl.col("Kind") == LOG_KIND_ERROR)).then(pl.lit(LOG_KIND_WARNING)).otherwise(pl.col("Kind")).alias("Kind"))
             .with_columns(pl.col("Kind").replace_strict({LOG_KIND_ERROR: 0, LOG_KIND_WARNING: 1, LOG_KIND_INFO: 2}, default=3, return_dtype=pl.Int8).alias("__rank"))

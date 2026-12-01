@@ -1,0 +1,6 @@
+Date,Time,Date Raised,Kind,State,Counter,Tab,Key,Code,Detail
+2026-01-10,10:00:00,2026-01-10,Warning,Historic,Data,Transactions_2026,t1,TRANSACTION_GONE,linked
+2026-01-10,10:00:00,2026-01-10,Warning,Historic,Data,Transactions_2026,t2,TRANSACTION_GONE,closed
+2026-01-10,10:00:00,2026-01-10,Error,Historic,Data,Balances,One 2026-01-10,BALANCE_UNRECONCILED,linked
+2026-01-10,10:00:00,2026-01-10,Error,Historic,Data,Balances,Two 2026-01-10,BALANCE_UNRECONCILED,closed
+2026-01-10,10:00:00,2026-01-10,Error,Historic,Sources,Accounts,69c576ba31725c77a2ff31acd55cfbca,REDBARK_GONE,closed

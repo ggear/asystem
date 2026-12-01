@@ -1670,6 +1670,18 @@ class WrangleTest(unittest.TestCase):
             },
         )
 
+    # Logs keyed by a closed account's transaction, reading or id are dropped, history included, while a linked account's stay
+    def test_bank_local_partial_83(self):
+        self._bank_run(
+            "partial_83",
+            file_asserts={
+                "__bank_logs.csv": [
+                    assert_file_column_values("Key", ["2026", "2026", "One 2026-01-10", "t1"], sort_by=["Key", "Code"]),
+                    assert_file_column_values("Code", ["TRANSACTIONS_UNCLASSIFIED_CURRENT", "TRANSACTIONS_UNVETTED_CURRENT", "BALANCE_UNRECONCILED", "TRANSACTION_GONE"], sort_by=["Key", "Code"]),
+                ],
+            },
+        )
+
     # An account type or status outside the vocabulary is a source error
     def test_bank_local_corrupt_23(self):
         self._bank_run(
