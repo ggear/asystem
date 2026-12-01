@@ -16,11 +16,12 @@
 #     4. Fetch: add upstream data to the golden files
 #        4.1  Fetch Balances: read the linked balances three-hourly
 #        4.2  Fetch Transactions: add postings each balance read, sweep weekly  [F] whole history
-#        4.3  Import Exports: rename and merge AMEX exports, carry balances     [R] none [F] every export
+#        4.3  Import Exports: rename and merge AMEX exports, add a balance row  [R] none [F] every export
 #        4.4  Dedupe Transactions: drop a source id held twice                  [R] every file
 #     5. Derive: compute plugin-owned columns in the files
 #        5.1  Classify Transactions: derive categories in changed files         [R] every file
 #        5.2  Format Files: rewrite one in an earlier layout or amount format   [R] every file
+#        5.3  Derive Balances: add month end rows, fill each manual one's auto
 #     6. Commit: state_cache each changed year, giving its delta                [R] rebuild every year
 #        6.1  Commit Balances: readings, manual ones carried to linked moments
 #        6.2  Commit Transactions: rows joined to their accounts and buckets
@@ -34,7 +35,7 @@
 #        9.2  Upload Balances Tab: the recent readings, manual balances blue
 #        9.3  Upload Transactions Tabs: each year whose files reached Drive
 #        9.4  Upload Summary Tab: closed month totals and what each includes
-#        9.5  Upload Logs Tab: current and recent problems, bar closed accounts
+#        9.5  Upload Logs Tab: current and recent problems, bar closed or relisted
 #    10. Snapshot: move the bases forward for what was persisted
 #        10.1 Commit Bases: each tab as uploaded, or as read once on Drive
 #        10.2 Log Changes: operator changes to files that reached Drive
@@ -326,9 +327,10 @@ ERROR_CODES = {
     "CATEGORY_UNKNOWN": (plugin.LOG_KIND_WARNING, False, False, plugin.CTR_SRC_DATA),
     "MANUAL_DUPLICATE": (plugin.LOG_KIND_WARNING, False, True, plugin.CTR_SRC_DATA),
     "TRANSACTION_GONE": (plugin.LOG_KIND_WARNING, False, True, plugin.CTR_SRC_DATA),
-    "TRANSACTION_RELISTED": (plugin.LOG_KIND_WARNING, False, True, plugin.CTR_SRC_DATA),
+    "TRANSACTION_AMBIGUOUS": (plugin.LOG_KIND_WARNING, False, True, plugin.CTR_SRC_DATA),
     "TRANSACTION_UNHELD": (plugin.LOG_KIND_WARNING, False, True, plugin.CTR_SRC_DATA),
     "DEDUPE_REMOVED": (plugin.LOG_KIND_INFO, False, True, plugin.CTR_SRC_DATA),
+    "TRANSACTION_RELISTED": (plugin.LOG_KIND_INFO, False, True, plugin.CTR_SRC_DATA),
     "TRANSACTIONS_UNCLASSIFIED": (plugin.LOG_KIND_ERROR, True, False, plugin.CTR_SRC_DATA),
     "TRANSACTIONS_UNCLASSIFIED_CURRENT": (plugin.LOG_KIND_WARNING, True, False, plugin.CTR_SRC_DATA),
     "TRANSACTIONS_UNVETTED": (plugin.LOG_KIND_ERROR, True, False, plugin.CTR_SRC_DATA),
@@ -979,9 +981,9 @@ class Bank(plugin.Plugin):
 
             accounts_names = set(accounts_df.select(_bank_name("Name"))["Name"].drop_nulls().to_list())
 
-            def _bank_operator_checked(_tab, _row) -> bool:
+            def _bank_operator_checked(_tab, _row, _valued) -> bool:
                 _key = f"row {_row['__row']}"
-                if _row["__date"] is None or _row["__value"] is None:
+                if _row["__date"] is None or (_valued and _row["__value"] is None):
                     _bank_error(_tab, _key, "VALUE_UNPARSED", f"date [{_row['Date']}] value [{_row['__text']}] unparsed")
                 elif _row["__account_id"] is None and _row["__name"] in accounts_names:
                     _bank_error(_tab, _key, "ACCOUNT_LINKED", f"account [{_row['Account']}] not Manual, give its account id to keep a row of it")
@@ -1025,7 +1027,7 @@ class Bank(plugin.Plugin):
                 file_valid = True
                 for row in rows_df.iter_rows(named=True):
                     key = f"row {row['__row']}"
-                    if not _bank_operator_checked(file_name, row):
+                    if not _bank_operator_checked(file_name, row, True):
                         file_valid = False
                     elif abs(round(row["__value"] * 100) - row["__value"] * 100) > 1e-6:
                         _bank_error(file_name, key, "TRANSACTION_DECIMALS", f"transaction on [{row['__account_name']}] amount [{row['Amount']}] has more than two decimals")
@@ -1137,14 +1139,18 @@ class Bank(plugin.Plugin):
                 rows_df = _bank_operator_accounts(
                     rows_df.with_columns(
                         _bank_operator_date("Date").alias("__date"),
-                        pl.coalesce("Balance Manual", "Balance").alias("__text"),
-                        pl.coalesce(_bank_operator_amount("Balance Manual"), _bank_operator_amount("Balance")).alias("__value"),
+                        pl.coalesce("Balance Manual", pl.when(_bank_operator_amount("Balance").ne_missing(_bank_operator_amount("Balance Auto"))).then(pl.col("Balance"))).alias("__text"),
+                        pl.coalesce(
+                            _bank_operator_amount("Balance Manual"),
+                            pl.when(_bank_operator_amount("Balance").ne_missing(_bank_operator_amount("Balance Auto"))).then(_bank_operator_amount("Balance")),
+                        ).alias("__value"),
+                        _bank_operator_amount("Balance Auto").alias("__auto"),
                         pl.col("Time").str.zfill(8).str.to_time("%H:%M:%S", strict=False).dt.strftime("%H:%M:%S").alias("__time"),
                     )
                 ).with_columns(pl.coalesce("__time", pl.when(pl.col("Time").is_null()).then(pl.lit(BALANCES_MANUAL_TIME))).alias("__time"))
                 file_valid = True
                 for row in rows_df.iter_rows(named=True):
-                    if not _bank_operator_checked(file_name, row):
+                    if not _bank_operator_checked(file_name, row, row["__text"] is not None):
                         file_valid = False
                     elif row["__time"] is None:
                         _bank_error(file_name, f"row {row['__row']}", "VALUE_UNPARSED", f"time [{row['Time']}] unparsed")
@@ -1163,7 +1169,7 @@ class Bank(plugin.Plugin):
                     self.print_log(f"File [{file_name}] left as is, invalid rows", level="warning")
                     continue
                 last_by_account: dict[str, float] = {}
-                for row in rows_df.sort(["__date", "__time"]).iter_rows(named=True):
+                for row in rows_df.filter(pl.col("__value").is_not_null()).sort(["__date", "__time"]).iter_rows(named=True):
                     if (row["__type"] == ACCOUNT_TYPE_LIABILITY and row["__value"] > 0) or (row["__type"] != ACCOUNT_TYPE_LIABILITY and row["__value"] < 0):
                         _bank_error(file_name, f"row {row['__row']}", "BALANCE_SIGN", f"account [{row['__account_name']}] type [{row['__type']}] value [{row['__value']}]")
                     last = last_by_account.get(row["__account_id"])
@@ -1175,9 +1181,9 @@ class Bank(plugin.Plugin):
                         pl.col("__date").alias("Date"),
                         pl.col("__time").alias("Time"),
                         pl.coalesce("Account", "__account_name").alias("Account"),
-                        pl.col("__value").alias("Balance"),
+                        pl.coalesce("__value", "__auto").alias("Balance"),
                         pl.col("__value").alias("Balance Manual"),
-                        pl.lit(None, dtype=pl.Float64).alias("Balance Auto"),
+                        pl.col("__auto").alias("Balance Auto"),
                         pl.col("__account_id").alias("Account ID"),
                         pl.lit(None, dtype=pl.Utf8).alias("Balance ID"),
                     ),
@@ -1474,6 +1480,8 @@ class Bank(plugin.Plugin):
             self.print_log(f"Balances check skipped, fresh at age [{balances_age_hours:.2f}] hours", level="debug")
 
         # 4.2 Fetch Transactions
+        transactions_listed: set[str] = set()
+
         def _bank_transactions_fetched_redbark():
             started_time = time.time()
             redbark_transactions_file = abspath(f"{self.local_cache}/_redbark_transactions.csv")
@@ -1602,6 +1610,7 @@ class Bank(plugin.Plugin):
                     .sort(["Date", "Source ID"])
                 )
                 returned_all = set().union(*returned_ids.values())
+                transactions_listed.update(returned_all)
                 held_windowed_df = held_df.join(windows_df, on="Account ID", how="left", maintain_order="left").with_columns(
                     (
                         pl.col("__path").str.contains("redbark_transactions_")
@@ -1666,7 +1675,7 @@ class Bank(plugin.Plugin):
                         _bank_error(
                             f"Transactions_{row['Date'].year}",
                             row["Source ID"],
-                            "TRANSACTION_RELISTED",
+                            "TRANSACTION_AMBIGUOUS",
                             f"transaction on [{row['Account']}] date [{row['Date']}] pairs with more than one held transaction, not adopted",
                         )
                     else:
@@ -1687,6 +1696,7 @@ class Bank(plugin.Plugin):
                         update["Source ID"] = new_row["Source ID"]
                         if held_row["Source ID"] is not None:
                             relisted_count += 1
+                            transactions_listed.add(held_row["Source ID"])
                             _bank_error(
                                 f"Transactions_{held_row['Date'].year}",
                                 held_row["Source ID"],
@@ -1886,21 +1896,12 @@ class Bank(plugin.Plugin):
             if carried_ids and isfile(carried_path) and _bank_readable(carried_path, BALANCES_SCHEMA) is None:
                 _bank_error(basename(carried_path), "file", "FILE_UNREADABLE", "balances file unreadable or invalid, no balance carried to today")
             elif carried_ids:
-                readings_df = _bank_manual_readings().filter(pl.col("Balance Manual").is_not_null()).sort(["Date", "Time"])
-                for account_id in carried_ids:
-                    account_readings_df = readings_df.filter(pl.col("Account ID") == account_id)
-                    if len(account_readings_df) and len(account_readings_df.filter(pl.col("Date") >= today)) == 0:
-                        carried = account_readings_df["Balance Manual"][-1]
-                        carried_rows.append(
-                            {
-                                "Date": today,
-                                "Time": BALANCES_MANUAL_TIME,
-                                "Account": exports_accounts_df.filter(pl.col("Account ID") == account_id)["Name"][0],
-                                "Balance": carried,
-                                "Balance Manual": carried,
-                                "Account ID": account_id,
-                            }
-                        )
+                readings_df = _bank_manual_readings()
+                carried_rows = [
+                    {"Date": today, "Time": BALANCES_MANUAL_TIME, "Account": exports_accounts_df.filter(pl.col("Account ID") == account_id)["Name"][0], "Account ID": account_id}
+                    for account_id in carried_ids
+                    if len(readings_df.filter(pl.col("Account ID") == account_id)) and len(readings_df.filter((pl.col("Account ID") == account_id) & (pl.col("Date") >= today))) == 0
+                ]
                 if carried_rows:
                     _bank_write(
                         pl.concat(
@@ -2108,6 +2109,73 @@ class Bank(plugin.Plugin):
                 formatted_count += 1
         self.print_log(f"Files formatted [{formatted_count}]", started=started_time)
 
+        # 5.3 Derive Balances
+        started_time = time.time()
+        derived_counts = {"added": 0, "files": 0}
+        if accounts_usable and not (balances_held or years_held or files_unreadable or files_invalid):
+            manual_accounts_df = _bank_accounts_current().filter(pl.col("Status") == ACCOUNT_STATUS_MANUAL).select(["Account ID", "Name", "From First"])
+            month_end = month_start - timedelta(days=1)
+            month_end_path = _bank_path("manual_balances", month_end.year)
+            month_end_df = _bank_manual_readings().filter(pl.col("Date") == month_end)
+            month_end_rows = [
+                {"Date": month_end, "Time": BALANCES_MANUAL_TIME, "Account": name, "Account ID": account_id}
+                for account_id, name, from_first in manual_accounts_df.iter_rows()
+                if from_first <= month_end and account_id not in month_end_df["Account ID"]
+            ]
+            if month_end_rows:
+                _bank_write(
+                    pl.concat(
+                        [_bank_read(month_end_path, BALANCES_SCHEMA) if isfile(month_end_path) else pl.DataFrame(schema=BALANCES_SCHEMA), pl.DataFrame(month_end_rows, schema=BALANCES_SCHEMA)],
+                        how="vertical_relaxed",
+                    ),
+                    month_end_path,
+                    "added",
+                )
+                derived_counts["added"] += len(month_end_rows)
+            reading_at = pl.col("Date").dt.combine(pl.col("Time").str.zfill(8).str.to_time("%H:%M:%S", strict=False))
+            anchors_df = (
+                _bank_manual_readings()
+                .filter(pl.col("Balance Manual").is_not_null())
+                .select(["Account ID", reading_at.alias("__at"), pl.col("Date").alias("__anchor_date"), pl.col("Balance Manual").alias("__anchor")])
+                .drop_nulls("__at")
+                .sort("__at")
+            )
+            postings_df = _bank_held().unique("Transaction ID", keep="first", maintain_order=True).select(["Account ID", pl.coalesce("Date Posted", "Date").alias("__posted"), "Amount"])
+            for path in _bank_paths("manual_balances"):
+                data_df = _bank_read(path, BALANCES_SCHEMA).select(list(BALANCES_SCHEMA))
+                anchored_df = (
+                    data_df.with_row_index("__index")
+                    .with_columns(reading_at.alias("__at"))
+                    .drop_nulls("__at")
+                    .sort("__at")
+                    .join_asof(anchors_df, on="__at", by="Account ID", strategy="backward", allow_exact_matches=False, check_sortedness=False)
+                    .filter(pl.col("Account ID").is_in(manual_accounts_df["Account ID"].implode()))
+                )
+                moved_df = (
+                    anchored_df.drop_nulls("__anchor")
+                    .select(["__index", "Account ID", "__anchor_date", "Date"])
+                    .join(postings_df, on="Account ID")
+                    .filter((pl.col("__posted") > pl.col("__anchor_date")) & (pl.col("__posted") <= pl.col("Date")))
+                    .group_by("__index")
+                    .agg(pl.col("Amount").sum().alias("__moved"))
+                )
+                derived = dict(anchored_df.join(moved_df, on="__index", how="left").select(["__index", (pl.col("__anchor") + pl.col("__moved").fill_null(0)).round(2).alias("__auto")]).iter_rows())
+                derived_df = (
+                    data_df.with_row_index("__index")
+                    .with_columns(
+                        pl.when(pl.col("__index").is_in(list(derived)))
+                        .then(pl.col("__index").replace_strict(derived, default=None, return_dtype=pl.Float64))
+                        .otherwise(pl.col("Balance Auto"))
+                        .alias("Balance Auto")
+                    )
+                    .with_columns(pl.coalesce("Balance Manual", "Balance Auto").alias("Balance"))
+                    .select(list(BALANCES_SCHEMA))
+                )
+                if not derived_df.equals(data_df):
+                    _bank_write(derived_df, path, "derived")
+                    derived_counts["files"] += 1
+        self.print_log(f"Balances derived, month end rows added [{derived_counts['added']}] files [{derived_counts['files']}]", started=started_time)
+
         def _bank_collected(_file_path: str, _schema: dict) -> pl.DataFrame | None:
             if _file_path in files_unreadable or _file_path in files_invalid:
                 return None
@@ -2162,7 +2230,7 @@ class Bank(plugin.Plugin):
                     .drop_nulls("__at")
                     .sort("__at")
                 )
-                _moments_df = _balances_df.filter(pl.col("Balance Auto").is_not_null()).select(["Date", pl.col("Time").str.zfill(8)]).unique()
+                _moments_df = _balances_df.filter(pl.col("Balance Auto").is_not_null() & ~pl.col("Account ID").is_in(_manual_ids.implode())).select(["Date", pl.col("Time").str.zfill(8)]).unique()
                 if len(_manual_df) == 0 or len(_moments_df) == 0:
                     return _balances_df.clear().select(list(BALANCES_SCHEMA))
                 return (
@@ -2200,6 +2268,7 @@ class Bank(plugin.Plugin):
                 balances_df = bank_balances_identified(
                     pl.concat([balances_read_df, _bank_balances_carried(balances_read_df)], how="vertical_relaxed")
                     .with_columns(pl.coalesce("Balance Manual", "Balance Auto").alias("Balance"))
+                    .filter(pl.col("Balance").is_not_null())
                     .unique(BALANCES_KEY_COLUMNS, keep="first", maintain_order=True)
                     .filter(pl.col("Date").dt.year().is_in(balances_committed))
                 )
@@ -2642,14 +2711,17 @@ class Bank(plugin.Plugin):
         logs_df = self.logs_merged(
             errors,
             today,
-            {
-                *closed_accounts_df["Account ID"],
-                *closed_accounts_df["Redbark Account ID"].drop_nulls(),
-                *closed_transactions_df["Transaction ID"],
-                *closed_transactions_df["Source ID"].drop_nulls(),
-                *closed_balances_df["Balance ID"],
-                *closed_balances_df.select(pl.format("{} {}", "Account", "Date").alias("__key"))["__key"].drop_nulls(),
-            },
+            pl.col("Key").is_in(
+                [
+                    *closed_accounts_df["Account ID"],
+                    *closed_accounts_df["Redbark Account ID"].drop_nulls(),
+                    *closed_transactions_df["Transaction ID"],
+                    *closed_transactions_df["Source ID"].drop_nulls(),
+                    *closed_balances_df["Balance ID"],
+                    *closed_balances_df.select(pl.format("{} {}", "Account", "Date").alias("__key"))["__key"].drop_nulls(),
+                ]
+            )
+            | ((pl.col("Code") == "TRANSACTION_GONE") & pl.col("Key").is_in(list(transactions_listed))),
         )
         if committed:
             _bank_tab_uploaded("Logs", logs_df, plugin.LOG_RAW_COLUMNS, {}, {}, [], plugin.LOG_SCHEMA)

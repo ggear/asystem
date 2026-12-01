@@ -1076,7 +1076,7 @@ class WrangleTest(unittest.TestCase):
             },
         )
 
-    # Manual balances on Drive are given account ids and carried to linked moments
+    # Manual balances on Drive are given account ids and carried to linked moments, and a closed month end without one gets a blank row
     def test_bank_local_partial_21(self):
         self._bank_run(
             "partial_21",
@@ -1086,7 +1086,12 @@ class WrangleTest(unittest.TestCase):
                     assert_file_column_values("Time", ["23:59:59", "09:00:00", "23:59:59"], sort_by=["Date"]),
                     assert_file_column_values("Account ID", ["6ec277688b3c570982242484009c9cdb"] * 3),
                 ],
-                "manual_balances_2025.csv": [assert_file_size(min_rows=0, max_rows=0), assert_file_columns(list(BALANCES_SCHEMA))],
+                "manual_balances_2025.csv": [
+                    assert_file_columns(list(BALANCES_SCHEMA)),
+                    assert_file_column_values("Date", ["2025-12-31"]),
+                    assert_file_column_values("Balance Manual", [None]),
+                    assert_file_column_values("Balance Auto", [None]),
+                ],
                 "__bank_balances_current.csv": [
                     assert_file_size(min_rows=6, max_rows=6),
                     assert_file_column_values("Balance", ["101.0", "101.0", "10.0", "105.0", "12.0", "110.0"], sort_by=["Date", "Time", "Account"]),
@@ -1315,6 +1320,25 @@ class WrangleTest(unittest.TestCase):
             },
         )
 
+    # A gone transaction Redbark lists again, under its id or a new one, leaves the logs, one still unlisted and other codes stay
+    def test_bank_local_partial_84(self):
+        self._bank_run(
+            "partial_84",
+            source=True,
+            rerun=False,
+            file_asserts={
+                "__bank_logs.csv": [
+                    assert_file_column_values("Key", ["2026", "2026", "t1", "t2", "t4", "t9"], sort_by=["Key", "Code"]),
+                    assert_file_column_values(
+                        "Code",
+                        ["TRANSACTIONS_UNCLASSIFIED_CURRENT", "TRANSACTIONS_UNVETTED_CURRENT", "TRANSACTION_RELISTED", "TRANSACTION_GONE", "DEDUPE_REMOVED", "TRANSACTION_GONE"],
+                        sort_by=["Key", "Code"],
+                    ),
+                    assert_file_column_values("Kind", ["Warning", "Warning", "Info", "Warning", "Info", "Warning"], sort_by=["Key", "Code"]),
+                ],
+            },
+        )
+
     # A forced download dates held history, adds what Redbark lists across the whole history and reports what it no longer lists
     def test_bank_local_partial_53(self):
         self._bank_run(
@@ -1431,7 +1455,20 @@ class WrangleTest(unittest.TestCase):
             },
         )
 
-    # A card's import carries its last balance to today, one without a reading carries none and stays stale, and the unmoved carried balance is a current month warning
+    # A blank manual balance stays blank, one typed over its auto or with no auto is taken as manual, and each auto is the reading before moved by what posted since
+    def test_bank_local_partial_85(self):
+        self._bank_run(
+            "partial_85",
+            file_asserts={
+                "manual_balances_2026.csv": [
+                    assert_file_column_values("Balance Manual", ["-10.0", None, "-99.0", "-40.0"], sort_by=["Date"]),
+                    assert_file_column_values("Balance Auto", [None, "-15.0", "-18.0", "-101.0"], sort_by=["Date"]),
+                    assert_file_column_values("Balance", ["-10.0", "-15.0", "-99.0", "-40.0"], sort_by=["Date"]),
+                ],
+            },
+        )
+
+    # A card's import adds a blank balance for today, its auto the last reading moved by what posted after it, one without a reading adds none and stays stale
     def test_bank_local_partial_71(self):
         self._bank_run(
             "partial_71",
@@ -1441,11 +1478,13 @@ class WrangleTest(unittest.TestCase):
                 "manual_balances_2026.csv": [
                     assert_file_column_values("Account", ["Card", "Card"], sort_by=["Date", "Account"]),
                     assert_file_column_values("Date", ["2026-01-10", "2026-01-15"], sort_by=["Date", "Account"]),
-                    assert_file_column_values("Balance Manual", ["-100.0", "-100.0"], sort_by=["Date", "Account"]),
+                    assert_file_column_values("Balance Manual", ["-100.0", None], sort_by=["Date", "Account"]),
+                    assert_file_column_values("Balance Auto", [None, "-104.5"], sort_by=["Date", "Account"]),
+                    assert_file_column_values("Balance", ["-100.0", "-104.5"], sort_by=["Date", "Account"]),
                 ],
                 "__bank_logs.csv": [
-                    assert_file_column_values("Code", ["BALANCE_MANUAL_STALE", "BALANCE_UNRECONCILED_CURRENT", "TRANSACTIONS_UNCLASSIFIED_CURRENT", "TRANSACTIONS_UNVETTED_CURRENT"], sort_by=["Code"]),
-                    assert_file_column_values("Key", ["Other Card", "Card 2026-01-15", "2026", "2026"], sort_by=["Code"]),
+                    assert_file_column_values("Code", ["BALANCE_MANUAL_STALE", "TRANSACTIONS_UNCLASSIFIED_CURRENT", "TRANSACTIONS_UNVETTED_CURRENT"], sort_by=["Code"]),
+                    assert_file_column_values("Key", ["Other Card", "2026", "2026"], sort_by=["Code"]),
                 ],
             },
         )
@@ -2028,7 +2067,7 @@ class WrangleTest(unittest.TestCase):
         self.assertEqual(({"list": 1}, 1), (dict(drive.calls), len(reads)))
         self.assertEqual(0, bank.get_counter(plugin.CTR_SRC_EGRESS, plugin.CTR_ACT_SHEET_ROWS))
 
-    # The weekly sweep checks ninety days, raising gone, relisted and unheld transactions
+    # The weekly sweep checks ninety days, raising gone, relisted, ambiguous and unheld transactions
     def test_bank_local_corrupt_38(self):
         self._bank_run(
             "corrupt_38",
@@ -2048,9 +2087,9 @@ class WrangleTest(unittest.TestCase):
                         [
                             "TRANSACTIONS_UNCLASSIFIED",
                             "TRANSACTIONS_UNVETTED",
+                            "TRANSACTION_AMBIGUOUS",
+                            "TRANSACTION_AMBIGUOUS",
                             "TRANSACTION_GONE",
-                            "TRANSACTION_RELISTED",
-                            "TRANSACTION_RELISTED",
                             "TRANSACTION_RELISTED",
                             "TRANSACTION_UNHELD",
                         ],

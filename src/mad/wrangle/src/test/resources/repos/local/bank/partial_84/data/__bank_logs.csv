@@ -1,0 +1,5 @@
+Date,Time,Date Raised,Kind,State,Counter,Tab,Key,Code,Detail
+2026-01-10,10:00:00,2026-01-10,Warning,Historic,Data,Transactions_2026,t1,TRANSACTION_GONE,relisted under a new id
+2026-01-10,10:00:00,2026-01-10,Warning,Historic,Data,Transactions_2026,t3,TRANSACTION_GONE,listed again
+2026-01-10,10:00:00,2026-01-10,Warning,Historic,Data,Transactions_2026,t9,TRANSACTION_GONE,still gone
+2026-01-10,10:00:00,2026-01-10,Info,Historic,Data,Transactions_2026,t4,DEDUPE_REMOVED,listed but not gone
