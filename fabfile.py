@@ -564,8 +564,11 @@ def _generate(context, filter_module=None, filter_changes=True, filter_host=None
         pyright_config_file.write("\n")
     for module in _get_modules(context, "src/build/python/*/generate.py", filter_changes=False):
         _print_header(module, "generate python script", host=filter_host)
-        _run_local(context, "PYTHONPATH={} python {}/{}/src/build/python/{}/generate.py".format(":".join(generate_pythonpath), ROOT_MODULE_DIR, module, _name(module)), ROOT_DIR)
-
+        try:
+            _run_local(context, "PYTHONPATH={} python -u {}/{}/src/build/python/{}/generate.py".format(":".join(generate_pythonpath), ROOT_MODULE_DIR, module, _name(module)), ROOT_DIR)
+        except Exception:
+            _print_failure(module, "generate python script", host=filter_host)
+            raise
         _print_footer(module, "generate python script", host=filter_host)
     for module in _get_modules(context, "generate.sh", filter_changes=False):
         _print_header(module, "generate shell script", host=filter_host)

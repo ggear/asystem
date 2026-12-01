@@ -1867,7 +1867,7 @@ script:
             template_package = yaml.load(template_package_file, Loader=TemplateLoader) or {}
         for template_block in template_package.get("template", []):
             for template_domain, template_entities in template_block.items():
-                if not isinstance(template_entities, list):
+                if template_domain in ("triggers", "trigger", "conditions", "condition", "actions", "action") or not isinstance(template_entities, list):
                     continue
                 for template_entity in template_entities:
                     template_entity_id = "{}.template_{}".format(template_domain, template_entity.get("unique_id"))
