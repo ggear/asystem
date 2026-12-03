@@ -1456,6 +1456,17 @@ class WrangleTest(unittest.TestCase):
             },
         )
 
+    # An export whose rows are all held adds no balance row for the day it is imported
+    def test_bank_local_partial_87(self):
+        self._bank_run(
+            "partial_87",
+            rerun=False,
+            file_asserts={
+                "manual_transactions_2026.csv": [assert_file_size(min_rows=1, max_rows=1)],
+                "manual_balances_2026.csv": [assert_file_column_values("Date", ["2026-01-10"])],
+            },
+        )
+
     # A committed manual balances file that no longer reads is raised unreadable and nothing is derived, the run carrying on
     def test_bank_local_partial_86(self):
         self._bank_run(

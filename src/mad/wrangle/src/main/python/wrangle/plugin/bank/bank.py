@@ -1756,6 +1756,7 @@ class Bank(plugin.Plugin):
         exports: dict[str, tuple[pl.DataFrame, str | None]] = {}
         exports_md5: dict[str, str] = {}
         exports_imported: set[str] = set()
+        exports_adding: set[str] = set()
         exports_written: dict[str, set[str]] = {}
 
         # 4.3 Import Exports
@@ -1885,14 +1886,14 @@ class Bank(plugin.Plugin):
                         file_counts["added"] += len(added_df)
                 if not file_skipped:
                     exports_imported.add(path)
+                if file_counts["added"]:
+                    exports_adding.add(cast(str, account_id))
                 exports_counts["added"] += file_counts["added"]
                 exports_counts["held"] += file_counts["held"]
                 self.print_log(f"File [{basename(path)}] imported [{len(export_df)}] added [{file_counts['added']}] held [{file_counts['held']}]")
             carried_rows = []
             carried_path = _bank_path("manual_balances", today.year)
-            carried_ids = sorted(
-                {account_id for path, (_, account_id) in exports.items() if account_id is not None and path in exports_imported and exports_status.get(account_id) == ACCOUNT_STATUS_MANUAL}
-            )
+            carried_ids = sorted(account_id for account_id in exports_adding if exports_status.get(account_id) == ACCOUNT_STATUS_MANUAL)
             if carried_ids and isfile(carried_path) and _bank_readable(carried_path, BALANCES_SCHEMA) is None:
                 _bank_error(basename(carried_path), "file", "FILE_UNREADABLE", "balances file unreadable or invalid, no balance carried to today")
             elif carried_ids:
