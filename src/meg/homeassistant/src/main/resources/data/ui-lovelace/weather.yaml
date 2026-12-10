@@ -41,8 +41,10 @@
   double_tap_action:
     action: none
 - type: custom:bom-radar-card
-  basemap_provider: bom
+  basemap_provider: carto
   basemap_style: theme
+  carto_api_key: !env_var HOMEASSISTANT_CARTO_KEY
+  show_attribution: true
   zoom_level: 8
   layer: rain_rate
   map_height: 550
