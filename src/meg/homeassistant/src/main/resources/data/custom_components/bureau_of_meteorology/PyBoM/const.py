@@ -1,19 +1,23 @@
 """Constants for PyBoM."""
-from __future__ import annotations
 
-
-def apply_day_night(descriptor: str | None, is_night: bool | None) -> str | None:
-    """Swap the sunny/clear icon descriptor to match the current day or night state.
-
-    BOM reports ``sunny``/``mostly_sunny`` during the day and ``clear`` at night for the
-    same clear-sky state, so the descriptor must follow whichever is currently true.
-    """
-    if is_night and descriptor in {"sunny", "mostly_sunny"}:
-        return "clear"
-    if not is_night and descriptor == "clear":
-        return "sunny"
-    return descriptor
-
+# Translate numeric BOM icons to legacy public icon descriptors.
+ICON_CODE_MAP: dict[int, str] = {
+    1: "sunny",
+    2: "clear",
+    3: "partly_cloudy",
+    4: "cloudy",
+    6: "hazy",
+    8: "light_shower",
+    9: "windy",
+    10: "fog",
+    11: "shower",
+    12: "rain",
+    13: "dusty",
+    14: "frost",
+    15: "snow",
+    16: "storm",
+    17: "light_shower",
+}
 
 MAP_MDI_ICON = {
     "clear": "mdi:weather-night",
@@ -28,9 +32,11 @@ MAP_MDI_ICON = {
     "heavy_shower": "mdi:weather-pouring",
     "heavy_showers": "mdi:weather-pouring",
     "light_rain": "mdi:weather-partly-rainy",
-    "light_shower": "mdi:weather-partly-rainy",
-    "light_showers": "mdi:weather-partly-rainy",
+    "light_shower": "mdi:weather-light-showers",
+    "light_showers": "mdi:weather-light-showers",
     "mostly_sunny": "mdi:weather-sunny",
+    "partly-cloudy-day": "mdi:weather-partly-cloudy",
+    "partly-cloudy-night": "mdi:weather-night-partly-cloudy",
     "partly_cloudy": "mdi:weather-partly-cloudy",
     "rain": "mdi:weather-pouring",
     "shower": "mdi:weather-rainy",
@@ -44,8 +50,6 @@ MAP_MDI_ICON = {
     "windy": "mdi:weather-windy",
     None: None,
 }
-
-
 MAP_UV = {
     "extreme": "Extreme",
     "veryhigh": "Very High",
@@ -54,11 +58,3 @@ MAP_UV = {
     "low": "Low",
     None: None,
 }
-
-URL_BASE = "https://api.weather.bom.gov.au/v1/locations/"
-URL_DAILY = "/forecasts/daily"
-URL_HOURLY = "/forecasts/hourly"
-URL_OBSERVATIONS = "/observations"
-URL_WARNINGS = "/warnings"
-
-USER_AGENT = "MakeThisAPIOpenSource/1.0.0"

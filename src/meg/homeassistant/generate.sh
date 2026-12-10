@@ -33,7 +33,7 @@ pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "clock-weather-card" "ggear/clock
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/clock-weather-card/dist/clock-weather-card.js" "${ROOT_DIR}/src/main/resources/data/www/custom_ui/clock-weather-card/clock-weather-card.js" || exit $?
 
 # NOTES: https://github.com/ashtonau/bom-radar-card/releases
-VERSION=v1.10.0
+VERSION=v1.17.1
 pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "bom-radar-card" "ggear/bom-radar-card" "ggear-patches" "https://github.com/ashtonau/bom-radar-card.git" "${VERSION}" || exit $?
 "${BUILD_TIMEOUT_CMD[@]}" npm --prefix "${ROOT_DIR}/../../../.deps/homeassistant/bom-radar-card" install --no-audit --no-fund || exit $?
 "${BUILD_TIMEOUT_CMD[@]}" npm --prefix "${ROOT_DIR}/../../../.deps/homeassistant/bom-radar-card" run build || exit $?
@@ -58,7 +58,7 @@ pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "lovelace-layout-card" "thomaslov
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/lovelace-layout-card/layout-card.js" "${ROOT_DIR}/src/main/resources/data/www/custom_ui/layout-card/layout-card.js" || exit $?
 
 # NOTES: https://github.com/RomRider/apexcharts-card/releases
-VERSION=v2.2.3
+VERSION=v2.3.0
 pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "apexcharts-card" "romrider/apexcharts-card" "${VERSION}" || exit $?
 wget -q -O "${ROOT_DIR}/../../../.deps/homeassistant/apexcharts-card-apexcharts-card.js" "https://github.com/RomRider/apexcharts-card/releases/download/${VERSION}/apexcharts-card.js" || exit $?
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/apexcharts-card-apexcharts-card.js" "${ROOT_DIR}/src/main/resources/data/www/custom_ui/apexcharts-card/apexcharts-card.js" || exit $?
@@ -69,10 +69,10 @@ pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "mini-graph-card" "kalkih/mini-gr
 wget -q -O "${ROOT_DIR}/../../../.deps/homeassistant/mini-graph-card-mini-graph-card-bundle.js" "https://github.com/kalkih/mini-graph-card/releases/download/${VERSION}/mini-graph-card-bundle.js" || exit $?
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/mini-graph-card-mini-graph-card-bundle.js" "${ROOT_DIR}/src/main/resources/data/www/custom_ui/mini-graph-card/mini-graph-card-bundle.js" || exit $?
 
-# NOTES: https://github.com/safepay/ha_bom_australia/releases
-VERSION=v1.6.7
-pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "ha_bom_australia-component" "safepay/ha_bom_australia" "${VERSION}" || exit $?
-replace_path "${ROOT_DIR}/../../../.deps/homeassistant/ha_bom_australia-component/custom_components/ha_bom_australia" "${ROOT_DIR}/src/main/resources/data/custom_components/ha_bom_australia" || exit $?
+# NOTES: https://github.com/bremor/bureau_of_meteorology/releases
+VERSION=v2.0.0-alpha.7
+pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "bureau_of_meteorology-component" "bremor/bureau_of_meteorology" "${VERSION}" || exit $?
+replace_path "${ROOT_DIR}/../../../.deps/homeassistant/bureau_of_meteorology-component/custom_components/bureau_of_meteorology" "${ROOT_DIR}/src/main/resources/data/custom_components/bureau_of_meteorology" || exit $?
 
 # NOTES: https://github.com/ggear/willywindforecast-hass-component/tags
 VERSION=0.1.3
@@ -90,7 +90,7 @@ pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "average-component" "limych/ha-av
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/average-component/custom_components/average" "${ROOT_DIR}/src/main/resources/data/custom_components/average" || exit $?
 
 # NOTES: https://github.com/basnijholt/adaptive-lighting/releases
-VERSION=v1.32.0
+VERSION=v1.34.1
 pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "adaptive-lighting-component" "basnijholt/adaptive-lighting" "${VERSION}" || exit $?
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/adaptive-lighting-component/custom_components/adaptive_lighting" "${ROOT_DIR}/src/main/resources/data/custom_components/adaptive_lighting" || exit $?
 

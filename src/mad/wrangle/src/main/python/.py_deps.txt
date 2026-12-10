@@ -8,9 +8,9 @@ tabulate==0.10.0
 datetime==6.0
 yfinance==1.8.0
 pdftotext==4.0.0
-psycopg[binary]==3.3.9
+psycopg[binary]==3.3.10
 python-calamine==0.10.0
 adbc-driver-postgresql==1.13.0
 gspread==6.2.1
-google-auth==2.63.1
-google-api-python-client==2.202.0
+google-auth==2.63.4
+google-api-python-client==2.204.0

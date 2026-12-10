@@ -10,7 +10,7 @@
   locale: en-AU
   weather_icon_type: fill
 - type: custom:clock-weather-card
-  entity: weather.bom_darlington
+  entity: weather.bom_darlington_hourly
   icon_descriptor_sensor: sensor.bom_darlington_icon_descriptor_0
   forecast_rows: 25
   forecast_type: temp_hourly
@@ -43,7 +43,6 @@
 - type: custom:bom-radar-card
   basemap_provider: bom
   basemap_style: theme
-  chrome_style: auto
   zoom_level: 8
   layer: rain_rate
   map_height: 550

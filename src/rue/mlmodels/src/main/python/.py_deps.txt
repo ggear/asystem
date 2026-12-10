@@ -1,10 +1,10 @@
-mlflow==3.18.0
-jupyterlab==4.6.6
+mlflow==3.18.1
+jupyterlab==4.6.7
 requests==2.34.2
 python-dateutil==4.0.0
 scipy==1.18.1
 polars==2.2.0
-scikit-learn==1.9.1
+scikit-learn==1.10.0
 matplotlib==3.11.2
 onnx==1.23.2
 onnxruntime==1.32.0

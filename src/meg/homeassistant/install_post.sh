@@ -22,7 +22,7 @@ SERVICE_INSTALL=/var/lib/asystem/install/${SERVICE_NAME}/latest
 #   - Google (local push, requires internet, need to add new devices and enter HASS 'graham' password)
 #   - Withings (cloud polling, requires internet, requires manual config of profile 'Graham' and authentication)
 #   - Netatmo (cloud polling, requires internet, requires manual config by logging into 'netatmo.com' and providing Areas)
-#   - Bureau of Meteorology (cloud polling, requires internet, requires manual config and then restart - see 'custom_packages/weather.yaml' which could be hacked in)
+#   - Bureau of Meteorology (cloud polling, requires internet, pick 'Darlington, WA' and name everything 'BOM Darlington' to keep the 'bom_darlington' entity IDs, all sensors, 7 days)
 
 # Delete integrations manually:
 #   - Thread
