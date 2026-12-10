@@ -41,8 +41,7 @@ jproperties==2.1.2
 python-calamine==0.10.0
 # MISREPORTED: pip outdated ranks legacy <epoch>!11.x builds above the 0.0.x line
 grafana-foundation-sdk==0.0.20
-# HELD: not stale, mlserver requires pyarrow<26, unblocks with MLSERVER_VERSION
-pyarrow==25.0.1
+pyarrow==26.0.1
 
 # Machine learning/visualisation
 anyio==4.16.0
