@@ -7,7 +7,7 @@ from os.path import abspath, dirname, join, realpath
 import requests
 import urllib3
 
-from asystem import load_bootstrap_entities, load_bootstrap_env, load_bootstrap_modules, write_container_certificates
+from asystem import load_bootstrap_entities, load_bootstrap_entity_dicts, load_bootstrap_env, load_bootstrap_modules, write_container_certificates
 
 urllib3.disable_warnings()
 
@@ -62,7 +62,7 @@ if __name__ == "__main__":
     for vlan in metadata_dhcp_df["connection_vlan"].unique():
         metadata_dhcp_vlan_df = metadata_dhcp_df[(metadata_dhcp_df["connection_vlan"] == vlan)]
         metadata_dhcp_vlan_df = metadata_dhcp_vlan_df.set_index(metadata_dhcp_vlan_df["connection_ip"].str.split(".").str[3].apply(lambda x: f"{x:0>3}")).sort_index(kind="stable")
-        metadata_dhcp_dicts = [row.dropna().to_dict() for index, row in metadata_dhcp_vlan_df.iterrows()]
+        metadata_dhcp_dicts = load_bootstrap_entity_dicts(metadata_dhcp_vlan_df)
         dnsmasq_conf_path = join(dnsmasq_conf_root_path, f"{DNSMASQ_CONF_PREFIX}-{vlan}-custom.conf")
         metadata_dhcp_dnsmasq[dnsmasq_conf_path] = []
         for metadata_dhcp_dict in metadata_dhcp_dicts:

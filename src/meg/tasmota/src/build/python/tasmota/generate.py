@@ -3,7 +3,7 @@ import os
 import subprocess
 from os.path import abspath, dirname, exists, join, realpath
 
-from asystem import load_bootstrap_entities, load_bootstrap_env, write_container_healthchecks, write_schema_broker
+from asystem import load_bootstrap_entities, load_bootstrap_entity_dicts, load_bootstrap_env, write_container_healthchecks, write_schema_broker
 
 DIR_ROOT = abspath(join(dirname(realpath(__file__)), "../../../.."))
 
@@ -56,7 +56,7 @@ if __name__ == "__main__":
                           """,
     )
 
-    metadata_tasmota_dicts = [row.dropna().to_dict() for index, row in metadata_tasmota_df.iterrows()]
+    metadata_tasmota_dicts = load_bootstrap_entity_dicts(metadata_tasmota_df)
     tasmota_config_path = join(DIR_ROOT, "src/build/resources/tasmota_config.sh")
     tasmota_devices_path = join(DIR_ROOT, "src/build/resources/devices")
     os.makedirs(tasmota_devices_path, exist_ok=True)

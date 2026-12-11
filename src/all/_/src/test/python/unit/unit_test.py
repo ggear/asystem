@@ -348,5 +348,39 @@ class ReportTest(unittest.TestCase):
         self.assertRegex(lines[2], r"^    serve        \.\.\. done \[ready\] \(\d+\.\d\ds\)$")
 
 
+class BootstrapEntityTest(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, join(ROOT, "all/_/src/build/python"))
+
+    def entities(self):
+        import pandas as pd
+
+        metadata_df = pd.DataFrame({"index": [3, 7], "unique_id": ["lamp", "plug"], "entity_group": ["Lights", None]}, dtype=str)
+        metadata_df["index"] = metadata_df["index"].astype(int)
+        return metadata_df.set_index(metadata_df["index"])
+
+    def test_entity_dicts_drop_missing_columns_per_row(self):
+        from asystem.bootstrap import load_bootstrap_entity_dicts
+
+        self.assertEqual(
+            [{"index": 3, "unique_id": "lamp", "entity_group": "Lights"}, {"index": 7, "unique_id": "plug"}],
+            load_bootstrap_entity_dicts(self.entities()),
+        )
+
+    def test_entity_rows_keep_every_column_and_the_frame_index_as_name(self):
+        from asystem.bootstrap import load_bootstrap_entity_rows
+
+        rows = load_bootstrap_entity_rows(self.entities())
+        self.assertEqual([3, 7], [row.name for row in rows])
+        self.assertEqual([["index", "unique_id", "entity_group"]] * 2, [list(row.index) for row in rows])
+        self.assertTrue(rows[1].isna()["entity_group"])
+
+    def test_an_empty_frame_has_no_rows(self):
+        from asystem.bootstrap import load_bootstrap_entity_dicts, load_bootstrap_entity_rows
+
+        self.assertEqual([], load_bootstrap_entity_rows(self.entities().iloc[0:0]))
+        self.assertEqual([], load_bootstrap_entity_dicts(self.entities().iloc[0:0]))
+
+
 if __name__ == "__main__":
     unittest.main()

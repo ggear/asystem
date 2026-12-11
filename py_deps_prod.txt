@@ -8,7 +8,7 @@ mock==5.2.0
 fabric==3.2.3
 pytest==9.2.0
 dotenv==0.9.9
-aenum==3.1.17
+aenum==3.1.18
 varsubst==2.0.0
 packaging==26.4
 requests==2.34.2
@@ -49,11 +49,11 @@ notebook==7.6.6
 pdftotext==4.0.0
 jupyterlab==4.6.7
 matplotlib==3.11.2
-virtualenv==21.17.2
+virtualenv==21.17.3
 matplotlib-inline==0.2.2
 mlflow==$MLFLOW_VERSION
 onnx==1.23.2
-skl2onnx==1.20.0
+skl2onnx==1.21.0
 onnxruntime==$ONNXRUNTIME_VERSION
 wasmtime==51.0.0
 # HELD: not stale, mlserver requires fastapi<0.116.0, unblocks with MLSERVER_VERSION
@@ -81,7 +81,7 @@ speedtest-cli==2.1.3
 ffmpeg-python==0.2.0
 subtitle-filter==1.5.1
 decode-config==16.0.0.0
-google-auth==2.63.4
+google-auth==2.63.5
 google-auth-httplib2==0.4.4
 google-auth-oauthlib==1.5.0
-google-api-python-client==2.204.0
+google-api-python-client==2.204.1

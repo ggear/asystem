@@ -95,3 +95,11 @@ def load_bootstrap_entities():
     print("Build generate script entity metadata loaded from [{}]".format(metadata_path))
     sys.stdout.flush()
     return metadata_df
+
+
+def load_bootstrap_entity_rows(metadata_df: pd.DataFrame) -> list[pd.Series]:
+    return [pd.Series(values, index=metadata_df.columns, name=name) for name, values in zip(metadata_df.index, metadata_df.to_numpy(), strict=True)]
+
+
+def load_bootstrap_entity_dicts(metadata_df: pd.DataFrame) -> list[dict]:
+    return [row.dropna().to_dict() for row in load_bootstrap_entity_rows(metadata_df)]

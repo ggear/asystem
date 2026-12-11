@@ -1,7 +1,7 @@
 import json
 from os.path import abspath, dirname, join, realpath
 
-from asystem import load_bootstrap_entities
+from asystem import load_bootstrap_entities, load_bootstrap_entity_dicts
 
 DIR_ROOT = abspath(join(dirname(realpath(__file__)), "../../../.."))
 
@@ -16,7 +16,7 @@ if __name__ == "__main__":
         & (metadata_df["unique_id"].str.len() > 0)
         & (metadata_df["connection_ip"].str.len() > 0)
     ].sort_values("connection_ip")
-    metadata_kasa_dicts = [row.dropna().to_dict() for index, row in metadata_kasa_df.iterrows()]
+    metadata_kasa_dicts = load_bootstrap_entity_dicts(metadata_kasa_df)
     kasa_config_path = join(DIR_ROOT, "src/build/resources/kasa_config.sh")
     with open(kasa_config_path, "w") as kasa_config_file:
         kasa_config_file.write(

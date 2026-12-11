@@ -19,7 +19,10 @@ if __name__ == "__main__":
 
     hass_document = dialects.influxdb.Discover(label="Home Assistant").document()
     if hass_document is not None:
-        levelled_dicts = {row["unique_id"]: row.dropna().to_dict() for _, row in metadata_hass_df[metadata_hass_df["levels_better"].notna() & metadata_hass_df["unique_id"].notna()].iterrows()}
+        levelled_dicts = {
+            levelled_dict["unique_id"]: levelled_dict
+            for levelled_dict in load_bootstrap_entity_dicts(metadata_hass_df[metadata_hass_df["levels_better"].notna() & metadata_hass_df["unique_id"].notna()])
+        }
         levelled_found = set()
         for hass_relation in hass_document.relations:
             hass_entities = {entity for dimension in hass_relation.dimensions if dimension.key == "entity_id" for entity in dimension.entities}
@@ -55,7 +58,7 @@ if __name__ == "__main__":
         & (metadata_hass_df["entity_namespace"].str.len() > 0)
         & (metadata_hass_df["unique_id"].str.len() > 0)
     ]
-    metadata_verify_dicts = [row.dropna().to_dict() for index, row in metadata_verify_df.iterrows()]
+    metadata_verify_dicts = load_bootstrap_entity_dicts(metadata_verify_df)
     for metadata_verify_dict in metadata_verify_dicts:
         try:
             state_response = get(
@@ -130,7 +133,7 @@ if __name__ == "__main__":
         "monthly": "Total Energy Monthly",
         "yearly": "Total Energy Yearly",
     }
-    metadata_customise_dicts = [row.dropna().to_dict() for index, row in metadata_customise_df.iterrows()]
+    metadata_customise_dicts = load_bootstrap_entity_dicts(metadata_customise_df)
 
     def _add_energy_plug(unique_id, friendly_name, icon=None):
         energy_plug_already_customised = False
@@ -146,19 +149,19 @@ if __name__ == "__main__":
 
     energy_plugs = []
     metadata_customise_df = metadata_hass_df[(metadata_hass_df["index"] > 0) & (metadata_hass_df["entity_status"] == "Enabled") & (metadata_hass_df["device_via_device"] == "Tasmota")]
-    for _, metadata_hass_row in metadata_customise_df.iterrows():
+    for metadata_hass_row in load_bootstrap_entity_rows(metadata_customise_df):
         if metadata_hass_row["unique_id"].endswith("_energy_total"):
             energy_plugs.append(metadata_hass_row["unique_id"].replace("_energy_total", ""))
             for energy_meter_label in energy_meter_labels:
                 _add_energy_plug("{}_{}".format(metadata_hass_row["unique_id"], energy_meter_label), energy_meter_labels[energy_meter_label], "mdi:counter")
-    for _, metadata_hass_row in metadata_customise_df.iterrows():
+    for metadata_hass_row in load_bootstrap_entity_rows(metadata_customise_df):
         if metadata_hass_row["entity_namespace"] != "sensor" and metadata_hass_row["unique_id"] not in energy_plugs:
             for energy_sensor_label in energy_powercalc_labels:
                 _add_energy_plug("{}_{}".format(metadata_hass_row["unique_id"], energy_sensor_label), energy_powercalc_labels[energy_sensor_label])
             for energy_meter_label in energy_meter_labels:
                 _add_energy_plug("{}_energy_{}".format(metadata_hass_row["unique_id"], energy_meter_label), energy_meter_labels[energy_meter_label], "mdi:counter")
     metadata_customise_df = metadata_hass_df[(metadata_hass_df["index"] > 0) & (metadata_hass_df["entity_status"] == "Enabled") & (metadata_hass_df["device_via_device"] == "TPLink")]
-    for _, metadata_hass_row in metadata_customise_df.iterrows():
+    for metadata_hass_row in load_bootstrap_entity_rows(metadata_customise_df):
         for energy_sensor_label in energy_tplink_labels:
             _add_energy_plug(
                 "{}_{}".format(metadata_hass_row["unique_id"], energy_sensor_label), energy_tplink_labels[energy_sensor_label], "mdi:counter" if energy_sensor_label == "today_s_consumption" else None
@@ -172,7 +175,7 @@ if __name__ == "__main__":
         & (metadata_hass_df["device_via_device"] != "Tasmota")
         & (metadata_hass_df["powercalc_enable"] == "True")
     ]
-    for _, metadata_hass_row in metadata_customise_df.iterrows():
+    for metadata_hass_row in load_bootstrap_entity_rows(metadata_customise_df):
         metadata_hass_friendly_name_suffix = ""
         metadata_hass_unique_id = metadata_hass_row["unique_id"]
         if "powercalc_config" in metadata_hass_row and isinstance(metadata_hass_row["powercalc_config"], str) and metadata_hass_row["powercalc_config"].startswith("name:"):
@@ -185,7 +188,7 @@ if __name__ == "__main__":
         for energy_meter_label in energy_meter_labels:
             _add_energy_plug(f"{metadata_hass_unique_id}_energy_{energy_meter_label}", energy_meter_labels[energy_meter_label] + metadata_hass_friendly_name_suffix, "mdi:counter")
     metadata_customise_df = metadata_hass_df[(metadata_hass_df["index"] > 0) & (metadata_hass_df["entity_status"] == "Enabled") & (metadata_hass_df["powercalc_enable"] == "True")]
-    for _, metadata_hass_row in metadata_customise_df.iterrows():
+    for metadata_hass_row in load_bootstrap_entity_rows(metadata_customise_df):
         for energy_group in [
             "powercalc_group_1",
             "powercalc_group_2",
@@ -251,7 +254,7 @@ if __name__ == "__main__":
         & (metadata_hass_df["linked_entity"].str.len() > 0)
         & (metadata_hass_df["compensation_curve"].str.len() > 0)
     ]
-    metadata_compensation_dicts = [row.dropna().to_dict() for index, row in metadata_compensation_df.iterrows()]
+    metadata_compensation_dicts = load_bootstrap_entity_dicts(metadata_compensation_df)
     metadata_compensation_path = abspath(join(DIR_ROOT, "src/main/resources/data/custom_packages/compensation.yaml"))
     with open(metadata_compensation_path, "w") as metadata_compensation_file:
         metadata_compensation_file.write(
@@ -299,7 +302,7 @@ compensation:
             & (metadata_hass_df["friendly_name"].str.len() > 0)
             & (metadata_hass_df["entity_domain"] == "Routines")
         ]
-        metadata_inputs_dicts = [row.dropna().to_dict() for index, row in metadata_inputs_df.iterrows()]
+        metadata_inputs_dicts = load_bootstrap_entity_dicts(metadata_inputs_df)
         metadata_inputs_path = abspath(join(DIR_ROOT, "src/main/resources/data/custom_packages/inputs.yaml"))
         with open(metadata_inputs_path, "w") as metadata_inputs_file:
             metadata_inputs_file.write(
@@ -349,7 +352,7 @@ input_boolean:
             "connection_mac": "MAC",
         }
     )
-    metadata_network_devices_dicts = [row.dropna().to_dict() for index, row in metadata_network_devices_df.iterrows()]
+    metadata_network_devices_dicts = load_bootstrap_entity_dicts(metadata_network_devices_df)
     metadata_network_devices_dicts = sorted(metadata_network_devices_dicts, key=lambda metadata_network_devices_dict: metadata_network_devices_dict["IP"])
     metadata_network_devices_path = abspath(join(DIR_ROOT, "src/main/resources/data/network_devices.json"))
     with open(metadata_network_devices_path, "w") as metadata_network_devices_file:
@@ -365,7 +368,7 @@ input_boolean:
         & (metadata_hass_df["unique_id"].str.len() > 0)
     ]
     metadata_control_dicts = {}
-    for _, metadata_hass_row in metadata_control_df.iterrows():
+    for metadata_hass_row in load_bootstrap_entity_rows(metadata_control_df):
         if metadata_hass_row["entity_namespace"] not in metadata_control_dicts:
             metadata_control_dicts[metadata_hass_row["entity_namespace"]] = {}
         metadata_control_state = (
@@ -413,7 +416,7 @@ fan:
             & (metadata_hass_df["google_aliases"].str.len() > 0)
             & (metadata_hass_df["device_suggested_area"].str.len() > 0)
         ]
-        metadata_alias_dicts = [row.dropna().to_dict() for index, row in metadata_alias_df.iterrows()]
+        metadata_alias_dicts = load_bootstrap_entity_dicts(metadata_alias_df)
         metadata_alias_path = abspath(join(DIR_ROOT, "src/main/resources/data/hass-entities.yaml"))
         with open(metadata_alias_path, "w") as metadata_alias_file:
             metadata_alias_file.write(
@@ -467,7 +470,7 @@ fan:
             & (metadata_hass_df["device_class"].str.len() > 0)
             & (metadata_hass_df["unit_of_measurement"].str.len() > 0)
         ]
-        metadata_proxy_dicts = [row.dropna().to_dict() for index, row in metadata_proxy_df.iterrows()]
+        metadata_proxy_dicts = load_bootstrap_entity_dicts(metadata_proxy_df)
         metadata_proxy_path = abspath(join(DIR_ROOT, "src/main/resources/data/custom_packages/proxy.yaml"))
         with open(metadata_proxy_path, "w") as metadata_proxy_file:
             metadata_proxy_file.write(
@@ -529,8 +532,8 @@ template:
         & (metadata_hass_df["unique_id"].str.len() > 0)
         & (metadata_hass_df["connection_ip"].str.len() > 0)
     ]
-    metadata_media_google_dicts = [row.dropna().to_dict() for index, row in metadata_media_df.query("device_via_device == 'Google'").iterrows()]
-    metadata_media_sonos_dicts = [row.dropna().to_dict() for index, row in metadata_media_df.query("device_via_device == 'Sonos'").iterrows()]
+    metadata_media_google_dicts = load_bootstrap_entity_dicts(metadata_media_df.query("device_via_device == 'Google'"))
+    metadata_media_sonos_dicts = load_bootstrap_entity_dicts(metadata_media_df.query("device_via_device == 'Sonos'"))
     metadata_media_path = abspath(join(DIR_ROOT, "src/main/resources/data/custom_packages/media.yaml"))
     with open(metadata_media_path, "w") as metadata_media_file:
         metadata_media_file.write(
@@ -599,11 +602,11 @@ sonos:
         metadata_lock_df = metadata_hass_df[
             (metadata_hass_df["index"] > 0) & (metadata_hass_df["entity_status"] == "Enabled") & (metadata_hass_df["entity_namespace"] == "lock") & (metadata_hass_df["unique_id"].str.len() > 0)
         ]
-        metadata_lock_dicts = [row.dropna().to_dict() for index, row in metadata_lock_df.iterrows()]
+        metadata_lock_dicts = load_bootstrap_entity_dicts(metadata_lock_df)
         metadata_contact_df = metadata_hass_df[
             (metadata_hass_df["index"] > 0) & (metadata_hass_df["entity_status"] == "Enabled") & (metadata_hass_df["device_model"] == "SNZB-04") & (metadata_hass_df["unique_id"].str.len() > 0)
         ]
-        metadata_contact_dicts = [row.dropna().to_dict() for index, row in metadata_contact_df.iterrows()]
+        metadata_contact_dicts = load_bootstrap_entity_dicts(metadata_contact_df)
         metadata_locks_all_locked_template = " and ".join(["states('lock.{}') == 'locked'".format(metadata_lock_dict["unique_id"]) for metadata_lock_dict in metadata_lock_dicts])
         metadata_locks_some_locked_template = " or ".join(["states('lock.{}') == 'locked'".format(metadata_lock_dict["unique_id"]) for metadata_lock_dict in metadata_lock_dicts])
         metadata_locks_some_unlocked_template = " or ".join(["states('lock.{}') == 'unlocked'".format(metadata_lock_dict["unique_id"]) for metadata_lock_dict in metadata_lock_dicts])
@@ -1061,7 +1064,7 @@ automation:
         & (metadata_hass_df["unique_id"].str.len() > 0)
         & (metadata_hass_df["friendly_name"].str.len() > 0)
     ]
-    metadata_lighting_dicts = [row.dropna().to_dict() for index, row in metadata_lighting_df.iterrows()]
+    metadata_lighting_dicts = load_bootstrap_entity_dicts(metadata_lighting_df)
     metadata_lighting_automations_dicts = {}
     for metadata_lighting_dict in metadata_lighting_dicts:
         if "linked_entity" in metadata_lighting_dict:
@@ -1292,7 +1295,7 @@ automation:
         & (metadata_hass_df["entity_domain"] == "Zigbee Link Quality")
         & (metadata_hass_df["entity_group"] == "Diagnostics")
     ]
-    metadata_diagnostic_dicts = [row.dropna().to_dict() for index, row in metadata_diagnostic_df.iterrows()]
+    metadata_diagnostic_dicts = load_bootstrap_entity_dicts(metadata_diagnostic_df)
     metadata_diagnostic_path = abspath(join(DIR_ROOT, "src/main/resources/data/custom_packages/diagnostics.yaml"))
     with open(metadata_diagnostic_path, "w") as metadata_diagnostic_file:
         metadata_diagnostic_file.write(
@@ -1387,7 +1390,7 @@ template:
             & (metadata_hass_df["unique_id"].str.len() > 0)
             & (metadata_hass_df["powercalc_enable"] == "True")
         ]
-        metadata_electricity_proxy_dicts = [row.to_dict() for index, row in metadata_electricity_df.iterrows()]
+        metadata_electricity_proxy_dicts = [row.to_dict() for row in load_bootstrap_entity_rows(metadata_electricity_df)]
         metadata_electricity_df = metadata_hass_df[
             (metadata_hass_df["index"] > 0)
             & (metadata_hass_df["entity_status"] == "Enabled")
@@ -1398,7 +1401,7 @@ template:
         metadata_electricity_dicts = {}
         metadata_electricity_ungrouped_dicts = []
         metadata_electricity_single_group_dicts = {}
-        for electricity_dict in [row.dropna().to_dict() for index, row in metadata_electricity_df.iterrows()]:
+        for electricity_dict in load_bootstrap_entity_dicts(metadata_electricity_df):
             if "powercalc_group_4" in electricity_dict:
                 dict_group4 = electricity_dict["powercalc_group_4"]
                 if "powercalc_group_1" in electricity_dict and "powercalc_group_2" in electricity_dict and "powercalc_group_3" in electricity_dict:
@@ -1643,7 +1646,7 @@ template:
         & (metadata_hass_df["linked_service"].str.len() > 0)
         & (metadata_hass_df["icon"].str.len() > 0)
     ]
-    metadata_action_dicts = [row.dropna().to_dict() for index, row in metadata_action_df.iterrows()]
+    metadata_action_dicts = load_bootstrap_entity_dicts(metadata_action_df)
     metadata_action_path = abspath(join(DIR_ROOT, "src/main/resources/data/custom_packages/scripts.yaml"))
     with open(metadata_action_path, "w") as metadata_action_file:
         metadata_action_file.write(
@@ -1691,7 +1694,7 @@ script:
         & (metadata_hass_df["entity_group"].str.len() > 0)
         & (metadata_hass_df["hass_display_mode"].str.len() > 0)
     ]
-    metadata_lovelace_dicts = [row.dropna().to_dict() for index, row in metadata_lovelace_df.iterrows()]
+    metadata_lovelace_dicts = load_bootstrap_entity_dicts(metadata_lovelace_df)
     metadata_lovelace_group_domain_dicts = OrderedDict()
     for metadata_lovelace_dict in metadata_lovelace_dicts:
         group = metadata_lovelace_dict["entity_group"]
@@ -1880,7 +1883,9 @@ script:
                     template_entity_ids.add(template_entity_id)
     template_rows = {
         "{}.{}".format(row["entity_namespace"], row["unique_id"])
-        for _, row in metadata_hass_df[(metadata_hass_df["index"] > 0) & (metadata_hass_df["entity_status"] == "Enabled") & (metadata_hass_df["unique_id"].str.startswith("template_"))].iterrows()
+        for row in load_bootstrap_entity_rows(
+            metadata_hass_df[(metadata_hass_df["index"] > 0) & (metadata_hass_df["entity_status"] == "Enabled") & (metadata_hass_df["unique_id"].str.startswith("template_"))]
+        )
     }
     template_unwritten = sorted(template_rows - template_entity_ids)
     if template_unwritten:

@@ -23,7 +23,7 @@ from grafana_foundation_sdk.models import common as kinds
 from grafana_foundation_sdk.models import dashboardv2 as models
 from grafana_foundation_sdk.models import text as textkinds
 
-from asystem import banner, dialects, load_bootstrap_entities, load_schema_artifact, write_container_bootstrap, write_container_healthchecks
+from asystem import banner, dialects, load_bootstrap_entities, load_bootstrap_entity_dicts, load_schema_artifact, write_container_bootstrap, write_container_healthchecks
 from asystem.schema.document import BETTER_HIGHER, BETTER_LOWER
 from asystem.schema.panel import Query, aggregated, entitled, judged, selected, subjected
 from asystem.schema.query import duration, expanded
@@ -860,7 +860,7 @@ def dashboard(uid, window, header_panels, rows):
 def metadata_dashboard(uid, ceiling, entities_df, group=None, placed=None):
     group = group or TITLES[uid]
     domain_parts, units = {}, {}
-    for entity in [metadata_row.dropna().to_dict() for _, metadata_row in entities_df.iterrows()]:
+    for entity in load_bootstrap_entity_dicts(entities_df):
         if group not in [grouped.strip() for grouped in str(entity.get("grafana_group") or entity["entity_group"]).split(",")]:
             continue
         if "grafana_index" in entity:

@@ -7,7 +7,7 @@ import subprocess
 import textwrap
 from os.path import abspath, basename, exists, join
 
-from asystem.bootstrap import load_bootstrap_env_value, load_bootstrap_root
+from asystem.bootstrap import load_bootstrap_entity_rows, load_bootstrap_env_value, load_bootstrap_root
 from asystem.schema.document import (
     SchemaBrokerMember,
     SchemaBrokerPayload,
@@ -157,7 +157,7 @@ def ship(source, module_name, module_root, schemas_dir, options):
     metadata_df = None if isinstance(source, SchemaDocument) or len(source) == 0 else source
     if metadata_df is None and not recovery:
         return
-    for _, row in [] if metadata_df is None else metadata_df.iterrows():
+    for row in [] if metadata_df is None else load_bootstrap_entity_rows(metadata_df):
         discovery_dir = abspath(join(shipped_dir, str(row["discovery_topic"])))
         os.makedirs(discovery_dir)
         discovery_path = abspath(join(discovery_dir, str(row["unique_id"]) + ".json"))
@@ -647,7 +647,7 @@ def _glob_match(topic_glob, topic):
 def _discoveries(metadata_df):
     if "discovery_topic" not in metadata_df.columns:
         return {}
-    return {str(row["discovery_topic"]).strip(): row for _, row in metadata_df.iterrows() if str(row["discovery_topic"]).strip()}
+    return {str(row["discovery_topic"]).strip(): row for row in load_bootstrap_entity_rows(metadata_df) if str(row["discovery_topic"]).strip()}
 
 
 def _column_topics(metadata_df, column):

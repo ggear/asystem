@@ -29,7 +29,7 @@ if __name__ == "__main__":
         & (metadata_df["zigbee_group"].str.len() > 0)
         & (metadata_df["zigbee_config"].str.len() > 0)
     ]
-    metadata_groups_devices_dicts = [row.dropna().to_dict() for index, row in metadata_groups_devices_df.iterrows()]
+    metadata_groups_devices_dicts = load_bootstrap_entity_dicts(metadata_groups_devices_df)
     metadata_groups_dict = {}
     metadata_grouped_devices_dict = {}
     for metadata_groups_devices_dict in metadata_groups_devices_dicts:
@@ -84,7 +84,7 @@ if __name__ == "__main__":
         & (metadata_df["zigbee_group"].str.len() > 0)
         & (metadata_df["connection_mac"].str.len() > 0)
     ]
-    metadata_config_dicts = [row.dropna().to_dict() for index, row in metadata_config_df.iterrows()]
+    metadata_config_dicts = load_bootstrap_entity_dicts(metadata_config_df)
     metadata_config_path = abspath(join(DIR_ROOT, "src/main/resources/image/broker_config.sh"))
     with open(metadata_config_path, "w") as metadata_config_file:
         metadata_config_file.write(
@@ -200,7 +200,7 @@ configured() {{
         & (metadata_df["zigbee_config"].str.len() > 0)
         & (metadata_df["connection_mac"].str.len() > 0)
     ]
-    metadata_devices_dicts = [row.dropna().to_dict() for index, row in metadata_devices_df.iterrows()]
+    metadata_devices_dicts = load_bootstrap_entity_dicts(metadata_devices_df)
     metadata_devices_path = abspath(join(DIR_ROOT, "src/main/resources/data/devices.yaml"))
     with open(metadata_devices_path, "w") as metadata_devices_file:
         metadata_devices_file.write(
