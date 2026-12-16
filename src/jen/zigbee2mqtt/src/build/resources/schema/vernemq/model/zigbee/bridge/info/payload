@@ -439,7 +439,8 @@
       "enabled": <true|false>,
       "package": "<text>",
       "port": <number>,
-      "url": "<text>"
+      "url": "<text>",
+      "websocket_ping_interval": <number>
     },
     "groups": {
       "100": {
@@ -1210,6 +1211,14 @@
           },
           "url": {
             "description": "<text>",
+            "requiresRestart": <true|false>,
+            "title": "<text>",
+            "type": "<text>"
+          },
+          "websocket_ping_interval": {
+            "default": <number>,
+            "description": "<text>",
+            "minimum": <number>,
             "requiresRestart": <true|false>,
             "title": "<text>",
             "type": "<text>"

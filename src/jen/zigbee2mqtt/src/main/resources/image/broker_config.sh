@@ -174,7 +174,7 @@ configure '0x001788010343b9d8' 'Kitchen Main Bulb 4' 'Kitchen Main' '{ "hue_powe
 configure '0x0017880104eaa288' 'Laundry Main Bulb 1' 'Laundry Main' '{ "hue_power_on_behavior":"on", "hue_power_on_brightness":254, "hue_power_on_color_temperature":65535, "color_temp_startup":65535 }'
 configure '0x0017880104eaa272' 'Pantry Main Bulb 1' 'Pantry Main' '{ "hue_power_on_behavior":"on", "hue_power_on_brightness":254, "hue_power_on_color_temperature":65535, "color_temp_startup":65535 }'
 configure '0x00178801040edfae' 'Office Main Bulb 1' 'Office Main' '{ "hue_power_on_behavior":"on", "hue_power_on_brightness":254, "hue_power_on_color_temperature":250, "color_temp_startup":250 }'
-configure '0x00178801040edcad' 'Bathroom Main Bulb 1' 'Bathroom Main' '{ "hue_power_on_behavior":"on", "hue_power_on_brightness":3, "hue_power_on_color_temperature":65535, "color_temp_startup":65535 }'
+configure '0x00178801040edcad' 'Bathroom Main Bulb 1' 'Bathroom Main' '{ "hue_power_on_behavior":"on", "hue_power_on_brightness":254, "hue_power_on_color_temperature":65535, "color_temp_startup":65535 }'
 configure '0x2c1165fffe2787f0' 'Bathroom Sconces Bulb 1' 'Bathroom Sconces' '{ "power_on_behavior":"on", "color_temp_startup":65279 }'
 configure '0x2c1165fffe18e424' 'Bathroom Sconces Bulb 2' 'Bathroom Sconces' '{ "power_on_behavior":"on", "color_temp_startup":65279 }'
 configure '0x00178801040eddb2' 'Ensuite Main Bulb 1' 'Ensuite Main' '{ "hue_power_on_behavior":"on", "hue_power_on_brightness":3, "hue_power_on_color_temperature":65535, "color_temp_startup":65535 }'
