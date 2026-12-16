@@ -1,5 +1,5 @@
 # NOTES: https://github.com/Koenkk/zigbee2mqtt/releases
-FROM koenkk/zigbee2mqtt:2.14.3 AS image_upstream
+FROM koenkk/zigbee2mqtt:2.14.4 AS image_upstream
 USER root
 RUN apk update && \
     apk add --upgrade --no-cache bash=5.3.9-r1 && \
