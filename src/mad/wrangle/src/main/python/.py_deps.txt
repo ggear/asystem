@@ -12,5 +12,5 @@ psycopg[binary]==3.3.10
 python-calamine==0.10.0
 adbc-driver-postgresql==1.13.0
 gspread==6.2.1
-google-auth==2.63.5
+google-auth==2.63.7
 google-api-python-client==2.204.1

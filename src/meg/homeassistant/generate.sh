@@ -58,7 +58,7 @@ pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "lovelace-layout-card" "thomaslov
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/lovelace-layout-card/layout-card.js" "${ROOT_DIR}/src/main/resources/data/www/custom_ui/layout-card/layout-card.js" || exit $?
 
 # NOTES: https://github.com/RomRider/apexcharts-card/releases
-VERSION=v2.3.0
+VERSION=v3.0.0
 pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "apexcharts-card" "romrider/apexcharts-card" "${VERSION}" || exit $?
 wget -q -O "${ROOT_DIR}/../../../.deps/homeassistant/apexcharts-card-apexcharts-card.js" "https://github.com/RomRider/apexcharts-card/releases/download/${VERSION}/apexcharts-card.js" || exit $?
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/apexcharts-card-apexcharts-card.js" "${ROOT_DIR}/src/main/resources/data/www/custom_ui/apexcharts-card/apexcharts-card.js" || exit $?
@@ -70,7 +70,7 @@ wget -q -O "${ROOT_DIR}/../../../.deps/homeassistant/mini-graph-card-mini-graph-
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/mini-graph-card-mini-graph-card-bundle.js" "${ROOT_DIR}/src/main/resources/data/www/custom_ui/mini-graph-card/mini-graph-card-bundle.js" || exit $?
 
 # NOTES: https://github.com/bremor/bureau_of_meteorology/releases
-VERSION=v2.0.0-alpha.7
+VERSION=v2.0.1
 pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "bureau_of_meteorology-component" "bremor/bureau_of_meteorology" "${VERSION}" || exit $?
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/bureau_of_meteorology-component/custom_components/bureau_of_meteorology" "${ROOT_DIR}/src/main/resources/data/custom_components/bureau_of_meteorology" || exit $?
 
@@ -90,7 +90,7 @@ pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "average-component" "limych/ha-av
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/average-component/custom_components/average" "${ROOT_DIR}/src/main/resources/data/custom_components/average" || exit $?
 
 # NOTES: https://github.com/basnijholt/adaptive-lighting/releases
-VERSION=v1.34.1
+VERSION=v1.35.1
 pull_repo "${ROOT_DIR}" "${1}" "homeassistant" "adaptive-lighting-component" "basnijholt/adaptive-lighting" "${VERSION}" || exit $?
 replace_path "${ROOT_DIR}/../../../.deps/homeassistant/adaptive-lighting-component/custom_components/adaptive_lighting" "${ROOT_DIR}/src/main/resources/data/custom_components/adaptive_lighting" || exit $?
 

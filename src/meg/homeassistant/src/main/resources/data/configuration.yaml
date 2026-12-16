@@ -159,12 +159,12 @@ logger:
     # Warn
     ###################################################################################
     homeassistant.core: warn
+    homeassistant.config_entries: warn
     ###################################################################################
     # Error
     ###################################################################################
     homeassistant.const: error
     homeassistant.loader: error
-    homeassistant.config_entries: error
     homeassistant.components.light: error
     homeassistant.components.sonos: error
     homeassistant.components.sensor: error
