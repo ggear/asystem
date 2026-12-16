@@ -2,7 +2,7 @@
   "schema": 2,
   "version": "10.200.2024-SNAPSHOT",
   "content_sha256": "5601141d0ea187c6de9ddda72098fdd7632b06c46f0e022c1c5a75dc8c886997",
-  "inputs_sha256": "2befa25e23a3d1dacc2f15b4a8d2f80fdfe8b746a4ae0b6f4f812004cee4e6cc",
+  "inputs_sha256": "e516083d36275a46f45290bfdd65feec81010ba583cefd858b6bce01d40c31ad",
   "target": {"kind": "embedded", "language": "rust"},
   "release": null
 }
