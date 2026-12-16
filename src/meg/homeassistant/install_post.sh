@@ -1,14 +1,16 @@
 #!/bin/bash
 
-SERVICE_HOME=/home/asystem/${SERVICE_NAME}/latest
-SERVICE_INSTALL=/var/lib/asystem/install/${SERVICE_NAME}/latest
-
 # Bootstrap with altitude '193m' and create user 'graham' with password '$HOMEASSISTANT_KEY_GRAHAM'
 # Create user 'jane' with password '$HOMEASSISTANT_KEY_JANE'
 # Create user 'edwin' with password '$HOMEASSISTANT_KEY_EDWIN'
 # Create user 'ada' with password '$HOMEASSISTANT_KEY_ADA'
 # Create user 'google' with password '$HOMEASSISTANT_KEY_GOOGLE'
 # Create API Long-Lived Access Tokens and store in '.env_all_key'
+# Configure HTTP through the UI (no longer possible in yaml, stored in '.storage/http'):
+#   - Server port '$HOMEASSISTANT_HTTP_PORT'
+#   - IP ban enabled, login attempts threshold '5'
+#   - Use X-Forwarded-For enabled, trusted proxies '10.0.0.0/16' (nginx on another host) and '172.16.0.0/12' (nginx container on this host)
+#   - CORS allowed origins 'https://home.janeandgraham.com', 'https://homeassistant.proxy.janeandgraham.com' and 'http://homeassistant.local.janeandgraham.com'
 # Install integrations manually (no option to do so programmatically):
 #   - Workday (local push, no internet)
 #   - MQTT (local push, no internet, yaml has details but is now unfortunately deprecated)

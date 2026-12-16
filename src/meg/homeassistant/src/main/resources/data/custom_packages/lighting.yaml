@@ -62,6 +62,7 @@ adaptive_lighting:
       - light.kitchen_main
       - light.laundry_main
       - light.pantry_main
+      - light.bathroom_main
       - light.wardrobe_main
   #####################################################################################
   - name: ambient_dimming
@@ -76,7 +77,6 @@ adaptive_lighting:
     detect_non_ha_changes: true
     lights:
       - light.parents_main
-      - light.bathroom_main
       - light.ensuite_main
   #####################################################################################
   - name: task_narrowband
@@ -543,7 +543,7 @@ automation:
     actions:
       - action: adaptive_lighting.set_manual_control
         data:
-          entity_id: switch.adaptive_lighting_ambient_dimming
+          entity_id: switch.adaptive_lighting_ambient
           lights: light.bathroom_main
           manual_control: false
       - delay: '00:00:10'

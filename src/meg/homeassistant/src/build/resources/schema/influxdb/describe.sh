@@ -295,7 +295,7 @@ UNION ALL
 SELECT
     'binary_sensor__safety'    AS relation,
     'entity_id*'               AS dimension,
-    2                          AS measures,
+    8                          AS measures,
     '<on-change>'              AS cadence,
     count(*)                   AS rows,
     CAST(min(time) AS VARCHAR) AS oldest,
@@ -1056,6 +1056,71 @@ WHERE
     AND column_name NOT IN ('entity_id', 'module', 'state', 'time', 'value')
 UNION ALL
 SELECT
+    'binary_sensor__safety'                                    AS relation,
+    'ID'                                                       AS measure,
+    'float'                                                    AS kind,
+    '-'                                                        AS unit,
+    '<on-change>'                                              AS period,
+    count("ID")                                                AS rows,
+    CAST(min(time) FILTER (WHERE "ID" IS NOT NULL) AS VARCHAR) AS oldest,
+    CAST(max(time) FILTER (WHERE "ID" IS NOT NULL) AS VARCHAR) AS newest
+FROM binary_sensor__safety
+WHERE
+    module = 'homeassistant'
+UNION ALL
+SELECT
+    'binary_sensor__safety'                                        AS relation,
+    'ID_str'                                                       AS measure,
+    'str'                                                          AS kind,
+    '-'                                                            AS unit,
+    '<on-change>'                                                  AS period,
+    count("ID_str")                                                AS rows,
+    CAST(min(time) FILTER (WHERE "ID_str" IS NOT NULL) AS VARCHAR) AS oldest,
+    CAST(max(time) FILTER (WHERE "ID_str" IS NOT NULL) AS VARCHAR) AS newest
+FROM binary_sensor__safety
+WHERE
+    module = 'homeassistant'
+UNION ALL
+SELECT
+    'binary_sensor__safety'                                           AS relation,
+    'expiry_time'                                                     AS measure,
+    'float'                                                           AS kind,
+    '-'                                                               AS unit,
+    '<on-change>'                                                     AS period,
+    count(expiry_time)                                                AS rows,
+    CAST(min(time) FILTER (WHERE expiry_time IS NOT NULL) AS VARCHAR) AS oldest,
+    CAST(max(time) FILTER (WHERE expiry_time IS NOT NULL) AS VARCHAR) AS newest
+FROM binary_sensor__safety
+WHERE
+    module = 'homeassistant'
+UNION ALL
+SELECT
+    'binary_sensor__safety'                                               AS relation,
+    'expiry_time_str'                                                     AS measure,
+    'str'                                                                 AS kind,
+    '-'                                                                   AS unit,
+    '<on-change>'                                                         AS period,
+    count(expiry_time_str)                                                AS rows,
+    CAST(min(time) FILTER (WHERE expiry_time_str IS NOT NULL) AS VARCHAR) AS oldest,
+    CAST(max(time) FILTER (WHERE expiry_time_str IS NOT NULL) AS VARCHAR) AS newest
+FROM binary_sensor__safety
+WHERE
+    module = 'homeassistant'
+UNION ALL
+SELECT
+    'binary_sensor__safety'                                         AS relation,
+    'phase_str'                                                     AS measure,
+    'str'                                                           AS kind,
+    '-'                                                             AS unit,
+    '<on-change>'                                                   AS period,
+    count(phase_str)                                                AS rows,
+    CAST(min(time) FILTER (WHERE phase_str IS NOT NULL) AS VARCHAR) AS oldest,
+    CAST(max(time) FILTER (WHERE phase_str IS NOT NULL) AS VARCHAR) AS newest
+FROM binary_sensor__safety
+WHERE
+    module = 'homeassistant'
+UNION ALL
+SELECT
     'binary_sensor__safety'                                     AS relation,
     'state'                                                     AS measure,
     'str'                                                       AS kind,
@@ -1082,6 +1147,19 @@ WHERE
     module = 'homeassistant'
 UNION ALL
 SELECT
+    'binary_sensor__safety'                                                      AS relation,
+    'warning_group_type_str'                                                     AS measure,
+    'str'                                                                        AS kind,
+    '-'                                                                          AS unit,
+    '<on-change>'                                                                AS period,
+    count(warning_group_type_str)                                                AS rows,
+    CAST(min(time) FILTER (WHERE warning_group_type_str IS NOT NULL) AS VARCHAR) AS oldest,
+    CAST(max(time) FILTER (WHERE warning_group_type_str IS NOT NULL) AS VARCHAR) AS newest
+FROM binary_sensor__safety
+WHERE
+    module = 'homeassistant'
+UNION ALL
+SELECT
     '-'                   AS relation,
     column_name           AS measure,
     '-'                   AS kind,
@@ -1093,7 +1171,10 @@ SELECT
 FROM information_schema.columns
 WHERE
     table_name = 'binary_sensor__safety'
-    AND column_name NOT IN ('entity_id', 'module', 'state', 'time', 'value')
+    AND column_name NOT IN (
+        'ID', 'ID_str', 'entity_id', 'expiry_time', 'expiry_time_str', 'module',
+        'phase_str', 'state', 'time', 'value', 'warning_group_type_str'
+    )
 UNION ALL
 SELECT
     'climate'                                                                 AS relation,

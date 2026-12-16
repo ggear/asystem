@@ -12,6 +12,8 @@
 #     bom_darlington_dew_point,
 #     bom_darlington_max_temp,
 #     bom_darlington_min_temp,
+#     bom_darlington_now_temp_later,
+#     bom_darlington_now_temp_now,
 #     bom_darlington_temp,
 #     bom_darlington_temp_feels_like,
 #     bom_darlington_temp_later,

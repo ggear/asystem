@@ -18,12 +18,24 @@
 #     bom_darlington_severe_weather_warning,
 #     bom_darlington_sheep_graziers_warning,
 #     bom_darlington_tropical_cyclone_warning]
+#   field ID - <on-change> [Home Assistant value]
+#   field ID_str - <on-change> [Home Assistant value]
+#   field expiry_time - <on-change> [Home Assistant value]
+#   field expiry_time_str - <on-change> [Home Assistant value]
+#   field phase_str - <on-change> [Home Assistant value]
 #   field state - <on-change> [Home Assistant value]
 #   field value - <on-change> [Home Assistant value]
+#   field warning_group_type_str - <on-change> [Home Assistant value]
 
 binary_sensor__safety,
   module=homeassistant,
   entity_id=<string>
+    ID=<float>,
+    ID_str=<text>,
+    expiry_time=<float>,
+    expiry_time_str=<text>,
+    phase_str=<text>,
     state=<text>,
-    value=<float>
+    value=<float>,
+    warning_group_type_str=<text>
   <timestamp>

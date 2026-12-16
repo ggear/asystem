@@ -31,6 +31,8 @@
 #     tablet_ada_battery_level,
 #     tablet_ada_battery_level_2,
 #     tablet_edwin_battery_level_2,
+#     template_back_door_sensor_battery_last,
+#     template_front_door_sensor_battery_last,
 #     template_weatherstation_console_battery_capacity_pct,
 #     template_weatherstation_console_battery_percent_int]
 #   tag model_version [Home Assistant model_version:

@@ -7,7 +7,8 @@
 #   tag module [always 'homeassistant']
 #   tag entity_id* [Home Assistant entity_id:
 #     back_door_sensor_contact,
-#     template_back_door_sensor_contact_last]
+#     template_back_door_sensor_contact_last,
+#     template_front_door_sensor_contact_last]
 #   field state - <on-change> [Home Assistant value]
 #   field value - <on-change> [Home Assistant value]
 
