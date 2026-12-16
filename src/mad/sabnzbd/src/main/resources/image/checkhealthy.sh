@@ -43,7 +43,7 @@ fi
 shopt -s expand_aliases
 
 if
-  /asystem/etc/checkexecuting.sh "${POSITIONAL_ARGS[@]}" && [ -f "/downloads/.sabnzbd" ] && [ "$(curl -s -o /dev/null -w '%{http_code}' "https://sabnzbd.proxy.janeandgraham.com/sabnzbd/")" != "403" ]
+  /asystem/etc/checkexecuting.sh "${POSITIONAL_ARGS[@]}" && [ -f "/downloads/.sabnzbd" ] && case "$(curl -s -o /dev/null -w '%{http_code}' "https://sabnzbd.proxy.janeandgraham.com/sabnzbd/")" in 200 | 000) true ;; *) false ;; esac
 then
   set +x
   [ "${HEALTHCHECK_VERBOSE}" == true ] && exec {HEALTHCHECK_TRACE}>&- && wait "${HEALTHCHECK_TRACER}"
