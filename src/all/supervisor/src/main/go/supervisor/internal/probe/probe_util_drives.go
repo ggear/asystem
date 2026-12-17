@@ -117,7 +117,7 @@ func (s *mountSet) failedDrives() (int8, derivation, error) {
 		percentValue(float64(errored)/float64(len(taken.drives))*100.0), errored, len(taken.drives), strings.Join(failed, ", ")), nil
 }
 
-func (s *mountSet) worn(mounts []mountUsage, collectStart time.Time) ([]driveWear, time.Time) {
+func (s *mountSet) worn(mounts []mountUsage, collectStart, taken time.Time) ([]driveWear, time.Time) {
 	physicals := s.attached(mounts)
 	s.mutex.Lock()
 	previous, window := s.current, s.window
@@ -129,7 +129,7 @@ func (s *mountSet) worn(mounts []mountUsage, collectStart time.Time) ([]driveWea
 			kernels = append(kernels, drive.kernel)
 		}
 	}
-	if previous != nil && config.SinceIncludingSuspend(previous.read) < window && slices.Equal(physicals, kernels) {
+	if previous != nil && config.SinceIncludingSuspend(previous.read) < window && slices.Equal(physicals, kernels) && len(driveUnreadable(previous.drives)) == 0 {
 		scribe.Log(scribe.SourceProbeDrives, scribe.SubjectMetric(metric.MetricHostUsedDriveLife), scribe.ActionSample).Debugf("retained", collectStart, "[%3d] drive readings aged [%s] within [%s], not re-read", len(previous.drives), config.SinceIncludingSuspend(previous.read).Truncate(time.Second), window)
 		return previous.drives, previous.read
 	}
@@ -137,7 +137,7 @@ func (s *mountSet) worn(mounts []mountUsage, collectStart time.Time) ([]driveWea
 	for _, physical := range physicals {
 		drives = append(drives, s.reading(physical))
 	}
-	return drives, config.NowIncludingSuspend()
+	return drives, taken
 }
 
 func (s *mountSet) attached(mounts []mountUsage) []string {

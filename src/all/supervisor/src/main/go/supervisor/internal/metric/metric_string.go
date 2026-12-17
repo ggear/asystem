@@ -54,9 +54,9 @@ const _ID_name = "SelfMetricClusterMetricHostMetricHostUsedProcessorMetricHostUs
 var _ID_index = [...]uint16{0, 4, 17, 27, 50, 70, 95, 115, 137, 165, 190, 212, 235, 258, 282, 307, 330, 352, 373, 389, 410, 434, 461, 474, 499, 524, 553, 570, 590, 616, 639, 664, 688, 707, 729, 754, 782, 804, 832, 841}
 
 func (i ID) String() string {
-	idx := int(i) - -1
-	if i < -1 || idx >= len(_ID_index)-1 {
+	if i < -1 || i > 37 {
 		return "ID(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - -1
 	return _ID_name[_ID_index[idx]:_ID_index[idx+1]]
 }

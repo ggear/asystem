@@ -95,7 +95,7 @@ func loadMounts(root string, window time.Duration) *mountSet {
 
 func (s *mountSet) request(window time.Duration) {
 	s.mutex.Lock()
-	if s.current != nil && s.current.failed > 0 && mountRetry < window {
+	if s.current != nil && (s.current.failed > 0 || len(driveUnreadable(s.current.drives)) > 0) && mountRetry < window {
 		window = mountRetry
 	}
 	stale := s.current == nil || config.SinceIncludingSuspend(s.current.taken) >= window
@@ -275,7 +275,7 @@ func (s *mountSet) collect() *mountSnapshot {
 		}
 		scribe.Log(scribe.SourceProbeMounts, scribe.SubjectMetric(metric.MetricHostFailedShares), scribe.ActionSample).Debugf("excluded", absentStart, "[%s] declared in fstab, absent from the mount table but answered a probe so not counted failed", mountpoint)
 	}
-	taken.drives, taken.read = s.worn(mounts, collectStart)
+	taken.drives, taken.read = s.worn(mounts, collectStart, taken.taken)
 	remotes := 0
 	for _, mount := range mounts {
 		if mount.remote {

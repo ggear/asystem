@@ -242,6 +242,7 @@ func (c *stubClient) Unsubscribe(...string) mqtt.Token {
 }
 
 func (c *stubClient) AddRoute(string, mqtt.MessageHandler)    {}
+func (c *stubClient) DeleteRoute(string)                      {}
 func (c *stubClient) OptionsReader() mqtt.ClientOptionsReader { return mqtt.ClientOptionsReader{} }
 
 func closedChannel() chan struct{} {

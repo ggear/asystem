@@ -378,12 +378,14 @@ func TestProbeUtilDrives_DrivesHonourTheCacheWindow(t *testing.T) {
 		name          string
 		window        time.Duration
 		remount       string
+		unreadable    bool
 		expectedReads int
 		expectedError bool
 	}{
-		{name: "happy_unchanged_drives_within_the_window_are_reused", window: time.Hour, remount: "", expectedReads: 1, expectedError: false},
-		{name: "happy_expired_window_re_reads", window: time.Nanosecond, remount: "", expectedReads: 2, expectedError: false},
-		{name: "happy_a_new_drive_re_reads_within_the_window", window: time.Hour, remount: "/dev/sdc1 /share/12 ext4 rw 0 0\n", expectedReads: 2, expectedError: false},
+		{name: "happy_unchanged_drives_within_the_window_are_reused", window: time.Hour, remount: "", unreadable: false, expectedReads: 1, expectedError: false},
+		{name: "happy_expired_window_re_reads", window: time.Nanosecond, remount: "", unreadable: false, expectedReads: 2, expectedError: false},
+		{name: "happy_a_new_drive_re_reads_within_the_window", window: time.Hour, remount: "/dev/sdc1 /share/12 ext4 rw 0 0\n", unreadable: false, expectedReads: 2, expectedError: false},
+		{name: "happy_an_unreadable_drive_re_reads_within_the_window", window: time.Hour, remount: "", unreadable: true, expectedReads: 2, expectedError: false},
 	}
 	for _, testCase := range tests {
 		t.Cleanup(resetMounts)
@@ -398,9 +400,15 @@ func TestProbeUtilDrives_DrivesHonourTheCacheWindow(t *testing.T) {
 			reads := 0
 			set.smart = func(string, []string) (smartReport, error) {
 				reads++
+				if testCase.unreadable && reads == 1 {
+					return smartReport{}, fmt.Errorf("read no data")
+				}
 				return smartReport{data: true, model: "CT4000P3PSSD8", supported: true, written: bytesPerTB}, nil
 			}
 			set.current = set.collect()
+			if !set.current.read.Equal(set.current.taken) {
+				t.Errorf("read: got %v want the snapshot's taken %v", set.current.read, set.current.taken)
+			}
 			if testCase.remount != "" {
 				writeMountFile(t, filepath.Join(root, mountTablePath), mountTableAt(root, mounts+testCase.remount))
 				if err := os.MkdirAll(filepath.Join(root, "/share/12", mountContentDir), 0o755); err != nil {

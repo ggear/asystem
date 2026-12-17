@@ -306,10 +306,11 @@ func TestProbeUtilMounts_RefreshPanicIsContained(t *testing.T) {
 	}
 }
 
-func TestProbeUtilMounts_RetriesFasterWhileAShareIsFailed(t *testing.T) {
+func TestProbeUtilMounts_RetriesFasterWhileAShareOrDriveIsFailed(t *testing.T) {
 	tests := []struct {
 		name            string
 		failed          int
+		unreadable      bool
 		taken           time.Duration
 		expectedRefresh bool
 	}{
@@ -331,6 +332,18 @@ func TestProbeUtilMounts_RetriesFasterWhileAShareIsFailed(t *testing.T) {
 			taken:           3 * time.Second,
 			expectedRefresh: false,
 		},
+		{
+			name:            "happy_unreadable_drive_retries_on_the_retry_period",
+			unreadable:      true,
+			taken:           2 * time.Minute,
+			expectedRefresh: true,
+		},
+		{
+			name:            "happy_unreadable_drive_inside_the_retry_period_waits",
+			unreadable:      true,
+			taken:           3 * time.Second,
+			expectedRefresh: false,
+		},
 	}
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -338,6 +351,9 @@ func TestProbeUtilMounts_RetriesFasterWhileAShareIsFailed(t *testing.T) {
 			root := writeMountTree(t, "/dev/sda2 / ext4 rw 0 0\n", "", nil)
 			set := newMountFixture(t, root, map[string][2]uint64{"/": {1000, 100}}, nil)
 			set.current = &mountSnapshot{taken: time.Now().Add(-testCase.taken), failed: testCase.failed, shares: testCase.failed}
+			if testCase.unreadable {
+				set.current.drives = []driveWear{{kernel: "nvme0", unreadable: true, reason: "read no data"}}
+			}
 			set.request(time.Hour)
 			set.mutex.Lock()
 			refreshing := set.refreshing

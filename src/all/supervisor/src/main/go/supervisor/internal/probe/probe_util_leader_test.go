@@ -1220,6 +1220,7 @@ func (s *leaderStubClient) SubscribeMultiple(map[string]byte, mqtt.MessageHandle
 
 func (s *leaderStubClient) Unsubscribe(...string) mqtt.Token     { return &leaderStubToken{} }
 func (s *leaderStubClient) AddRoute(string, mqtt.MessageHandler) {}
+func (s *leaderStubClient) DeleteRoute(string)                   {}
 
 func (s *leaderStubClient) OptionsReader() mqtt.ClientOptionsReader {
 	return mqtt.ClientOptionsReader{}
