@@ -63,11 +63,8 @@ pub enum Commands {
         #[command(subcommand)]
         command: GuardCommands,
     },
-    #[command(about = "print the tab completion script for a shell")]
-    Completions {
-        #[arg(value_enum, help = "shell to complete for")]
-        shell: Shell,
-    },
+    #[command(about = "print the bash completion, eval it in a profile")]
+    Completion,
 }
 
 #[derive(Debug, Subcommand)]
@@ -269,8 +266,8 @@ impl Cli {
         match &self.command {
             Commands::Serve(args) => serve::run(args, data_dir).map_err(ExitError::from),
             Commands::Check(common) => check(common, data_dir),
-            Commands::Completions { shell } => {
-                clap_complete::generate(*shell, &mut Cli::command(), "rackmains", &mut std::io::stdout());
+            Commands::Completion => {
+                clap_complete::generate(Shell::Bash, &mut Cli::command(), "rackmains", &mut std::io::stdout());
                 Ok(())
             }
             Commands::Guard { command } => match command {
@@ -505,6 +502,16 @@ mod tests {
             serve(&["--battery-installed", "2024-11-12"]).battery_installed,
             "2024-11-12"
         );
+    }
+
+    #[test]
+    fn cli_parses_completion_without_a_shell() {
+        assert!(matches!(
+            Cli::parse_from(["rackmains", "completion"]).command,
+            Commands::Completion
+        ));
+        assert!(Cli::try_parse_from(["rackmains", "completion", "bash"]).is_err());
+        assert!(Cli::try_parse_from(["rackmains", "completions", "bash"]).is_err());
     }
 
     #[test]
